@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta name="robots" content="noindex">
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="schriften/schriften.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mitarbeiter-Terminbuchung – Unternehmensberatung</title>
+  <meta name="theme-color" content="#0f1f3d" />
+  <link rel="stylesheet" href="schriften/icons.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --navy:    #0f1f3d;
+      --navy-mid:#162848;
+      --gold:    #c9a84c;
+      --gold-light:#e8c96a;
+      --gold-pale:#f5e8c0;
+      --cream:   #faf7f2;
+      --slate:   #6b7a99;
+      --border:  rgba(201,168,76,0.2);
+      --border2: rgba(201,168,76,0.35);
+      --text:    #faf7f2;
+      --text2:   rgba(255,255,255,0.65);
+      --text3:   rgba(255,255,255,0.4);
+      --green:   #2ecc71;
+      --red:     #e74c3c;
+      --radius:  10px;
+      --radius-lg:16px;
+    }
+    html, body {
+      min-height: 100%;
+      font-family: 'DM Sans', sans-serif;
+      background: var(--navy);
+      color: var(--text);
+      font-size: 15px;
+    }
+    h1,h2,h3 { font-family: 'Playfair Display', serif; }
+
+    body { display: flex; flex-direction: column; align-items: center; padding: 0 16px 60px; }
+
+    /* Noise texture */
+    body::before {
+      content:''; position:fixed; inset:0;
+      background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events:none; z-index:0; opacity:0.4;
+    }
+
+    .topbar {
+      display:flex; align-items:center; gap:16px;
+      padding:20px 0 16px; width:100%; max-width:600px;
+      border-bottom:1px solid var(--border); margin-bottom:8px;
+      position:relative; z-index:1;
+    }
+    .advisor-avatar {
+      width:52px; height:52px; border-radius:50%;
+      border:2px solid var(--gold); object-fit:cover; object-position:top;
+      background:var(--navy-mid); flex-shrink:0;
+    }
+    .logo-text { font-family:'Playfair Display',serif; font-size:16px; font-weight:700; color:var(--gold); }
+    .logo-sub { font-size:12px; color:var(--text2); margin-top:2px; }
+
+    /* Steps bar */
+    .steps {
+      display:flex; align-items:center; gap:0;
+      margin:18px 0 0; width:100%; max-width:600px;
+      position:relative; z-index:1;
+    }
+    .step { display:flex; flex-direction:column; align-items:center; flex:1; position:relative; }
+    .step::after {
+      content:''; position:absolute; top:14px; left:50%; width:100%;
+      height:2px; background:rgba(201,168,76,0.2); z-index:0;
+    }
+    .step:last-child::after { display:none; }
+    .step-dot {
+      width:28px; height:28px; border-radius:50%; z-index:1;
+      display:flex; align-items:center; justify-content:center;
+      font-size:12px; font-weight:600;
+      background:var(--navy-mid); border:2px solid rgba(201,168,76,0.25); color:var(--text3);
+      transition:all .2s;
+    }
+    .step.active .step-dot  { background:var(--gold); border-color:var(--gold); color:var(--navy); }
+    .step.done .step-dot    { background:var(--green); border-color:var(--green); color:#fff; }
+    .step-label { font-size:10px; color:var(--text3); margin-top:5px; text-transform:uppercase; letter-spacing:.05em; }
+    .step.active .step-label { color:var(--gold); font-weight:600; }
+    .step.done .step-label   { color:var(--green); }
+
+    /* Cards */
+    .card {
+      background:rgba(22,40,72,0.9); border:1px solid var(--border);
+      border-radius:var(--radius-lg); padding:28px 24px;
+      width:100%; max-width:600px; backdrop-filter:blur(10px);
+      position:relative; z-index:1;
+    }
+    .card + .card { margin-top:14px; }
+
+    /* Calendar */
+    .cal-nav { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+    .cal-nav button {
+      background:rgba(201,168,76,0.1); border:1px solid var(--border2); color:var(--gold);
+      border-radius:8px; padding:6px 12px; cursor:pointer; font-size:16px; transition:all .15s;
+    }
+    .cal-nav button:hover { background:rgba(201,168,76,0.2); }
+    .cal-title { font-family:'Playfair Display',serif; font-size:16px; font-weight:700; color:var(--gold); }
+
+    .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+    .cal-day-header { text-align:center; font-size:11px; color:var(--text3); font-weight:600; padding:4px 0; text-transform:uppercase; }
+    .cal-day {
+      aspect-ratio:1; display:flex; align-items:center; justify-content:center;
+      border-radius:8px; font-size:13px; font-weight:500; transition:all .15s; cursor:default;
+    }
+    .cal-day.empty   { background:transparent; }
+    .cal-day.past    { color:var(--text3); opacity:.35; }
+    .cal-day.unavail { color:var(--text3); background:rgba(255,255,255,0.03); opacity:.4; }
+    .cal-day.free    { background:rgba(201,168,76,0.12); color:var(--gold); border:1px solid rgba(201,168,76,0.3); cursor:pointer; }
+    .cal-day.free:hover { background:rgba(201,168,76,0.25); }
+    .cal-day.selected { background:var(--gold); color:var(--navy); font-weight:700; }
+    .cal-day.today-ring { outline:2px solid var(--gold); outline-offset:1px; }
+
+    /* Time slots */
+    .time-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:4px; }
+    @media(max-width:400px){ .time-grid { grid-template-columns:repeat(2,1fr); } }
+    .time-slot {
+      padding:10px 6px; text-align:center; border-radius:8px; font-size:13px;
+      font-weight:500; cursor:pointer; transition:all .15s;
+      background:rgba(201,168,76,0.08); color:var(--gold);
+      border:1px solid rgba(201,168,76,0.25);
+    }
+    .time-slot:hover   { background:rgba(201,168,76,0.2); }
+    .time-slot.taken   { background:rgba(255,255,255,0.03); color:var(--text3); border-color:rgba(255,255,255,0.08); cursor:default; opacity:.5; }
+    .time-slot.selected { background:var(--gold); color:var(--navy); font-weight:700; border-color:var(--gold); }
+
+    /* Appointment type pills */
+    .appt-type-pill {
+      display:inline-flex; align-items:center; gap:8px;
+      padding:10px 16px; border-radius:24px; font-size:13px; font-weight:500;
+      cursor:pointer; border:2px solid transparent; transition:all .15s;
+      background:rgba(201,168,76,0.08);
+    }
+    .appt-type-pill.selected { border-color:currentColor; background:rgba(201,168,76,0.15); }
+    .appt-type-pill-wrap { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:4px; }
+
+    /* Form */
+    .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    @media(max-width:440px){ .form-grid { grid-template-columns:1fr; } }
+    .field { display:flex; flex-direction:column; gap:5px; }
+    .field.full { grid-column:1/-1; }
+    .field label { font-size:12px; color:var(--text3); font-weight:500; text-transform:uppercase; letter-spacing:.04em; }
+    .field input, .field select, .field textarea {
+      background:rgba(15,31,61,0.6); border:1px solid var(--border); color:var(--text);
+      border-radius:8px; padding:10px 14px; font-size:14px; font-family:inherit;
+      outline:none; transition:border-color .15s;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color:var(--gold); }
+    .field input::placeholder, .field textarea::placeholder { color:var(--text3); }
+    .field select option { background:var(--navy-mid); }
+
+    /* Buttons */
+    .btn-primary {
+      display:inline-flex; align-items:center; gap:7px; justify-content:center;
+      background:var(--gold); color:var(--navy); border:none; border-radius:var(--radius);
+      padding:12px 22px; font-size:14px; font-weight:700; cursor:pointer;
+      transition:background .15s, transform .1s; width:100%; margin-top:8px;
+      font-family:'DM Sans',sans-serif;
+    }
+    .btn-primary:hover { background:var(--gold-light); }
+    .btn-primary:active { transform:scale(0.98); }
+    .btn-primary:disabled { opacity:.5; cursor:default; }
+    .btn-ghost {
+      display:inline-flex; align-items:center; gap:6px; justify-content:center;
+      background:transparent; color:var(--text2); border:1px solid var(--border);
+      border-radius:var(--radius); padding:11px 18px; font-size:14px; cursor:pointer;
+      transition:all .15s; font-family:'DM Sans',sans-serif;
+    }
+    .btn-ghost:hover { background:rgba(255,255,255,0.05); color:var(--text); }
+
+    .section-title {
+      font-size:12px; font-weight:600; color:var(--gold); text-transform:uppercase;
+      letter-spacing:.08em; margin-bottom:16px;
+    }
+    .divider { border:none; border-top:1px solid var(--border); margin:18px 0; }
+
+    /* Summary */
+    .summary-box {
+      background:rgba(15,31,61,0.5); border:1px solid var(--border);
+      border-radius:var(--radius); padding:16px; margin-bottom:16px;
+    }
+    .summary-row { display:flex; gap:10px; padding:8px 0; font-size:14px; border-bottom:1px solid rgba(201,168,76,0.1); }
+    .summary-row:last-child { border-bottom:none; }
+    .summary-key { color:var(--text3); min-width:110px; flex-shrink:0; font-size:13px; }
+    .summary-val { color:var(--text); font-weight:500; }
+
+    .success-icon { font-size:52px; color:var(--green); display:block; text-align:center; margin-bottom:12px; }
+    .error-msg { color:var(--red); font-size:13px; margin-top:8px; }
+
+    #loadingScreen {
+      position:fixed; inset:0; background:var(--navy);
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      gap:14px; z-index:999;
+    }
+    .spinner {
+      width:36px; height:36px; border:3px solid rgba(201,168,76,0.2);
+      border-top-color:var(--gold); border-radius:50%;
+      animation:spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    @keyframes spinInline { to { transform:rotate(360deg); } }
+    .hidden { display:none !important; }
+    .step-content { display:none; }
+    .step-content.active { display:block; }
+    .not-found { text-align:center; padding:60px 20px; color:var(--text3); }
+    .not-found i { font-size:48px; display:block; margin-bottom:14px; color:var(--gold); }
+  </style>
+  <link rel="stylesheet" href="buchung.css" />
+</head>
+<body>
+
+<div id="loadingScreen">
+  <div class="spinner"></div>
+  <span style="color:var(--text2);font-size:14px;">Buchungsseite wird geladen…</span>
+</div>
+
+<div class="topbar">
+  <img class="advisor-avatar" id="advisorAvatar" src="Charakter.png" alt="Ihr Berater" onerror="this.style.display='none'" />
+  <div>
+    <div class="logo-text" id="topbarName">Unternehmensberatung</div>
+    <div class="logo-sub" id="topbarSub">Strategischer Vermögensaufbau · Wählen Sie Ihren Wunschtermin</div>
+  </div>
+</div>
+
+<div class="steps" id="stepsBar">
+  <div class="step active" id="stepDot1"><div class="step-dot">1</div><div class="step-label">Adresse</div></div>
+  <div class="step" id="stepDot2"><div class="step-dot">2</div><div class="step-label">Terminart</div></div>
+  <div class="step" id="stepDot3"><div class="step-dot">3</div><div class="step-label">Datum & Zeit</div></div>
+  <div class="step" id="stepDot4"><div class="step-dot">4</div><div class="step-label">Deine Daten</div></div>
+  <div class="step" id="stepDot5"><div class="step-dot">5</div><div class="step-label">Bestätigung</div></div>
+</div>
+
+<!-- SCHRITT 0 – Adresse (neuer Einstieg) -->
+<div class="card step-content active" id="step1" data-addr-step="true" style="margin-top:16px;">
+  <div class="section-title">Deine Adresse</div>
+  <p style="font-size:14px;color:var(--text2);margin-bottom:16px;line-height:1.6;">Bitte gib deine vollständige Adresse an, damit der Termin optimal vorbereitet werden kann.</p>
+  <div class="field full">
+    <label>Straße und Hausnummer *</label>
+    <input type="text" id="addr_strasse" placeholder="Musterstraße 12" autocomplete="street-address" />
+  </div>
+  <div class="form-grid" style="margin-top:12px;">
+    <div class="field"><label>PLZ *</label><input type="text" id="addr_plz" placeholder="10115" autocomplete="postal-code" inputmode="numeric" maxlength="5" /></div>
+    <div class="field"><label>Ort *</label><input type="text" id="addr_ort" placeholder="Berlin" autocomplete="address-level2" /></div>
+  </div>
+  <p id="addrError" class="error-msg hidden">Bitte füll alle Adressfelder aus.</p>
+  <button class="btn-primary" id="step0Next" disabled style="margin-top:16px;">Weiter <i class="ti ti-arrow-right"></i></button>
+</div>
+
+<!-- SCHRITT 1 – Terminart wählen -->
+<div class="card step-content" id="step2" style="margin-top:16px;">
+  <div class="section-title">Terminart wählen</div>
+  <div class="appt-type-pill-wrap" id="apptTypeList"></div>
+  <p id="apptTypeError" class="error-msg hidden">Bitte wählen Sie eine Terminart aus.</p>
+  <button class="btn-primary" id="step1Next">Weiter <i class="ti ti-arrow-right"></i></button>
+</div>
+
+<!-- SCHRITT 2 – Datum & Zeit -->
+<div class="card step-content" id="step3" style="margin-top:16px;">
+  <div class="cal-nav">
+    <button id="calPrev"><i class="ti ti-chevron-left"></i></button>
+    <span class="cal-title" id="calTitle"></span>
+    <button id="calNext"><i class="ti ti-chevron-right"></i></button>
+  </div>
+  <div class="cal-grid" id="calGrid"></div>
+
+  <div id="timeSection" class="hidden" style="margin-top:20px;">
+    <hr class="divider" style="margin-top:0;" />
+    <div class="section-title" id="timeSectionTitle">Uhrzeit wählen</div>
+    <div class="time-grid" id="timeGrid"></div>
+    <p id="noTimesMsg" class="hidden" style="color:var(--text3);font-size:13px;margin-top:8px;">
+      An diesem Tag sind keine freien Zeiten mehr verfügbar.
+    </p>
+  </div>
+
+  <div style="display:flex;gap:8px;margin-top:18px;">
+    <button class="btn-ghost" id="step2Back" style="flex:1;margin-top:0;"><i class="ti ti-arrow-left"></i> Zurück</button>
+    <button class="btn-primary" id="step2Next" style="flex:2;margin-top:0;" disabled>Weiter <i class="ti ti-arrow-right"></i></button>
+  </div>
+</div>
+
+<!-- SCHRITT 3 – Kontaktdaten -->
+<div class="card step-content" id="step4" style="margin-top:16px;">
+  <div class="section-title">Deine Kontaktdaten</div>
+  <div class="form-grid">
+    <div class="field"><label>Vorname *</label><input type="text" id="b_vorname" placeholder="Max" /></div>
+    <div class="field"><label>Nachname *</label><input type="text" id="b_nachname" placeholder="Mustermann" /></div>
+    <div class="field"><label>Telefonnummer *</label><input type="tel" id="b_telefon" placeholder="+49 171 1234567" /></div>
+    <div class="field"><label>E-Mail</label><input type="email" id="b_email" placeholder="deine@email.de" /></div>
+    <div class="field"><label>Ort</label><input type="text" id="b_ort" placeholder="Berlin" /></div>
+    <div class="field"><label>Thema / Anliegen</label><input type="text" id="b_thema" placeholder="Worum geht es?" /></div>
+    <div class="field full"><label>Nachricht (optional)</label><textarea id="b_notizen" rows="3" placeholder="Weitere Informationen…"></textarea></div>
+  </div>
+
+  <!-- ── Mandanten-Gespräch (optional) ── -->
+  <div style="margin-top:16px;padding:16px;background:rgba(139,92,246,0.07);border:1px solid rgba(139,92,246,0.25);border-radius:10px;" id="mandantFieldWrap">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+      <i class="ti ti-user-plus" style="color:#8b5cf6;font-size:16px;"></i>
+      <span style="font-size:13px;font-weight:600;color:#a78bfa;">Mandanten-Gespräch (optional)</span>
+      <span style="font-size:11px;color:rgba(167,139,250,0.6);margin-left:2px;">– Dreier-Termin hinzufügen</span>
+    </div>
+    <p style="font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:12px;line-height:1.5;">
+      Falls dieser Termin einen Mandanten umfasst, kannst du ihn hier eintragen. Ist er schon bekannt, wird er automatisch zugeordnet. Der Berater erhält dann eine Bestätigungsvorlage inkl. Mandantendaten.
+    </p>
+
+    <input type="hidden" id="mandantMode" value="new" /><input type="hidden" id="linkedMandantId" /><input type="hidden" id="linkedMandantName" />
+    <div id="mandantNewWrap">
+      <div class="form-grid" style="margin-top:4px;">
+        <div class="field"><label>Vorname *</label><input type="text" id="m_vorname" placeholder="Max" /></div>
+        <div class="field"><label>Nachname *</label><input type="text" id="m_nachname" placeholder="Mustermann" /></div>
+        <div class="field"><label>Telefon</label><input type="tel" id="m_telefon" placeholder="+49 171 …" /></div>
+        <div class="field"><label>E-Mail</label><input type="email" id="m_email" placeholder="max@beispiel.de" /></div>
+        <div class="field"><label>Ort</label><input type="text" id="m_ort" placeholder="Berlin" /></div>
+        <div class="field"><label>Thema</label><input type="text" id="m_thema" placeholder="Beratungsthema…" /></div>
+        <div class="field full"><label>Notiz</label><textarea id="m_notizen" rows="2" placeholder="Weitere Infos zum Mandanten…"></textarea></div>
+      </div>
+      <div id="mandantNewError" style="display:none;margin-top:8px;font-size:12px;color:#ef4444;">
+        Bitte mindestens Vor- und Nachname des Mandanten angeben.
+      </div>
+    </div>
+
+  </div>
+  <!-- ── Ende Mandanten-Feld ── -->
+
+  <p id="formError" class="error-msg hidden" style="margin-top:14px;">Bitte fülle alle Pflichtfelder (*) aus.</p>
+  <div style="display:flex;gap:8px;margin-top:14px;">
+    <button class="btn-ghost" id="step3Back" style="flex:1;margin-top:0;"><i class="ti ti-arrow-left"></i> Zurück</button>
+    <button class="btn-primary" id="step3Next" style="flex:2;margin-top:0;">Übersicht <i class="ti ti-arrow-right"></i></button>
+  </div>
+</div>
+
+<!-- SCHRITT 4 – Zusammenfassung -->
+<div class="card step-content" id="step5" style="margin-top:16px;">
+  <div class="section-title">Zusammenfassung</div>
+  <div class="summary-box" id="summaryBox"></div>
+  <p style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.6;">
+    <i class="ti ti-info-circle" style="color:var(--gold);"></i>
+    Mit dem Absenden wird Ihre Anfrage direkt übermittelt. Sie werden zeitnah kontaktiert.
+  </p>
+  <label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--text2);margin-bottom:10px;cursor:pointer;line-height:1.5;">
+    <input type="checkbox" id="datenschutzCheck" style="width:15px;height:15px;accent-color:var(--gold);flex-shrink:0;margin-top:2px;cursor:pointer;">
+    <span>Ich habe die <a href="datenschutz.html" target="_blank" style="color:var(--gold);text-decoration:underline;text-underline-offset:3px;">Datenschutzerklärung</a> gelesen und stimme der Verarbeitung der eingegebenen Daten zu. *</span>
+  </label>
+  <p id="datenschutzError" class="error-msg hidden">Bitte stimmen Sie der Datenschutzerklärung zu.</p>
+  <p id="submitError" class="error-msg hidden">Fehler beim Senden. Bitte versuchen Sie es erneut.</p>
+  <div style="display:flex;gap:8px;">
+    <button class="btn-ghost" id="step4Back" style="flex:1;margin-top:0;"><i class="ti ti-arrow-left"></i> Zurück</button>
+    <button class="btn-primary" id="submitBtn" style="flex:2;margin-top:0;"><i class="ti ti-send"></i> Termin anfragen</button>
+  </div>
+</div>
+
+<!-- SUCCESS -->
+<div class="card step-content hidden" id="stepSuccess" style="margin-top:16px;text-align:center;">
+  <i class="ti ti-circle-check success-icon"></i>
+  <h2 style="font-size:22px;margin-bottom:10px;color:var(--gold);">Anfrage eingegangen!</h2>
+  <p style="color:var(--text2);font-size:14px;line-height:1.7;">
+    Vielen Dank! Ihre Terminanfrage wurde erfolgreich übermittelt.<br/>
+    Ich prüfe Ihre Anfrage und melde mich schnellstmöglich bei Ihnen zur Bestätigung.
+  </p>
+  <div style="margin-top:20px;padding:16px;background:rgba(201,168,76,0.08);border:1px solid var(--border);border-radius:10px;">
+    <p style="font-size:13px;color:var(--text3);">Strategischer Vermögensaufbau · Unternehmensberatung</p>
+  </div>
+</div>
+
+<!-- NOT FOUND -->
+<div class="card not-found hidden" id="notFound" style="margin-top:16px;">
+  <i class="ti ti-unlink"></i>
+  <p style="font-size:18px;font-weight:700;color:var(--gold);margin-bottom:8px;font-family:'Playfair Display',serif;">Link nicht gültig</p>
+  <p style="font-size:14px;color:var(--text2);">Dieser Buchungslink ist abgelaufen oder wurde nicht korrekt aufgerufen.</p>
+</div>
+
+<script type="module">
+import { api, buchen, belegteZeiten } from "./api.js";
+
+// Eingaben und Link-Parameter nie als HTML ausgeben
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"'`]/g, ch => '&#' + ch.charCodeAt(0) + ';');
+}
+
+
+let bookingLink = null, settings = null, takenSlots = [];
+let selectedApptType = null, selectedDate = null, selectedTime = null;
+let calYear, calMonth, calInitialized = false;
+
+const months   = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const dayNames = ['Mo','Di','Mi','Do','Fr','Sa','So'];
+const pad = n => String(n).padStart(2,'0');
+const $ = id => document.getElementById(id);
+
+function formatDateDE(y, m, d) {
+  return new Date(y, m, d).toLocaleDateString('de-DE', { weekday:'long', day:'2-digit', month:'long', year:'numeric' });
+}
+
+const params = new URLSearchParams(location.search);
+const linkId = params.get('lid');
+
+// ── Mitarbeiter-Modus: URL-Parameter auslesen ────────────────────────────────
+// ?mitarbeiter=1 aktiviert den internen Modus
+// ?name=Max+Muster / ?email=... / ?telefon=... füllen das Formular vor und sperren es
+const isStaffMode = true; // Mitarbeiter-Modus fest aktiviert
+const prefillData = {
+  vorname:  params.get('vorname')  || '',
+  nachname: params.get('nachname') || '',
+  email:    params.get('email')    || '',
+  telefon:  params.get('telefon')  || '',
+  name:     params.get('name')     || '',   // Kurzform: "Max Muster"
+  id:       params.get('mid')      || '',   // optional: Mitarbeiter-ID für Referenz
+};
+// Kurzform "name=Max+Muster" → vorname/nachname aufteilen falls nicht einzeln angegeben
+if (prefillData.name && !prefillData.vorname) {
+  const parts = prefillData.name.trim().split(/\s+/);
+  prefillData.vorname  = parts[0] || '';
+  prefillData.nachname = parts.slice(1).join(' ') || '';
+}
+const isPersonalized = isStaffMode && (prefillData.vorname || prefillData.email || prefillData.telefon);
+
+async function init() {
+  if (!linkId) { showNotFound(); return; }
+  try {
+    bookingLink = await api('/link/' + encodeURIComponent(linkId));
+  } catch(e) { showNotFound(); return; }
+
+  try {
+    settings = await api('/einstellungen');
+  } catch(e) { settings = {}; }
+
+  // Belegte Zeiten (Tracker und Google-Kalender) – der Server liefert nur Uhrzeiten, keine Namen
+  takenSlots = await belegteZeiten(90);
+
+  // ── Mitarbeiter-Modus: Topbar-Anpassung ──────────────────────────────
+  if (isStaffMode) {
+    const greetName = prefillData.vorname || bookingLink.contactVorname || '';
+    $('topbarSub').textContent = greetName
+      ? `Hallo ${greetName} – interner Terminbereich`
+      : 'Interner Terminbereich';
+    // Personalisiertes Formular vorausfüllen
+    if (isPersonalized) {
+      $('b_vorname').value  = prefillData.vorname;
+      $('b_nachname').value = prefillData.nachname;
+      $('b_email').value    = prefillData.email;
+      $('b_telefon').value  = prefillData.telefon;
+      // Felder sperren (Daten sind bekannt, sollen nicht geändert werden)
+      ['b_vorname','b_nachname','b_email','b_telefon'].forEach(id => {
+        const el = $(id);
+        if (el && el.value) {
+          el.setAttribute('readonly', 'true');
+          el.style.opacity = '0.7';
+          el.style.cursor  = 'not-allowed';
+        }
+      });
+      // Hinweis anzeigen
+      const hint = document.createElement('p');
+      hint.style.cssText = 'font-size:12px;color:rgba(139,92,246,0.9);margin-bottom:8px;display:flex;align-items:center;gap:6px;';
+      hint.innerHTML = '<i class="ti ti-lock" style="font-size:14px;"></i> Deine Daten sind bereits hinterlegt und wurden automatisch eingetragen.';
+      const formGrid = document.querySelector('.form-grid');
+      if (formGrid) formGrid.insertAdjacentElement('beforebegin', hint);
+    }
+  } else if (bookingLink.contactVorname) {
+    $('topbarSub').textContent = `Hallo ${bookingLink.contactVorname} – wählen Sie Ihren Wunschtermin`;
+  }
+  const ownerName = settings?.ownerName || bookingLink?.ownerName || '';
+  if (ownerName) {
+    $('topbarName').textContent = ownerName;
+    document.title = isStaffMode ? `Team-Termin bei ${ownerName}` : `Termin bei ${ownerName}`;
+  }
+
+  buildApptTypes();
+
+  // ── Mitarbeiter-Modus: Seitenbanner einblenden ─────────────────────────────
+  if (isStaffMode) {
+    const banner = document.createElement('div');
+    banner.style.cssText = `
+      width:100%;max-width:600px;margin:12px 0 4px;padding:10px 16px;
+      background:rgba(139,92,246,0.12);border:1px solid rgba(139,92,246,0.35);
+      border-radius:10px;display:flex;align-items:center;gap:10px;
+      font-size:13px;color:#a78bfa;position:relative;z-index:1;
+    `;
+    banner.innerHTML = `
+      <i class="ti ti-users" style="font-size:18px;flex-shrink:0;"></i>
+      <div>
+        <strong>Interner Terminbereich</strong>${isPersonalized ? ` – personalisiert für <strong>${esc(prefillData.vorname)} ${esc(prefillData.nachname)}</strong>` : ''}
+        <div style="font-size:11px;opacity:0.75;margin-top:1px;">
+          Dieser Link ist ausschließlich für interne Mitarbeiter-Termine.
+        </div>
+      </div>`;
+    // Insert after stepsBar
+    const stepsBar = $('stepsBar');
+    stepsBar.insertAdjacentElement('afterend', banner);
+  }
+
+
+  // ── Adress-Schritt: nur anzeigen wenn gmapsKey vorhanden ────────────────
+  const hasGmapsKey = !!(settings && settings.gmapsKey && settings.gmapsKey.trim());
+  if (!hasGmapsKey) {
+    // Adress-Step ausblenden und überspringen
+    const addrStep = document.querySelector('[data-addr-step]');
+    if (addrStep) {
+      addrStep.classList.remove('active');
+      addrStep.style.display = 'none';
+    }
+    // Step-Dot 1 (Adresse) ausblenden
+    const dot1 = $('stepDot1');
+    if (dot1) dot1.style.display = 'none';
+    // Direkt zu Schritt 2 (Terminart) springen
+    goStep(2);
+  }
+
+  $('loadingScreen').classList.add('hidden');
+}
+
+function showNotFound() {
+  $('loadingScreen').classList.add('hidden');
+  $('stepsBar').classList.add('hidden');
+  $('step1').classList.remove('active');
+  $('notFound').classList.remove('hidden');
+}
+
+function goStep(n) {
+  document.querySelectorAll('.step-content').forEach(el => el.classList.remove('active'));
+  $(`step${n}`).classList.add('active');
+  for (let i = 1; i <= 5; i++) {
+    const dot = $(`stepDot${i}`);
+    dot.classList.remove('active','done');
+    if (i < n) dot.classList.add('done');
+    else if (i === n) dot.classList.add('active');
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function buildApptTypes() {
+  // Mitarbeiter-Modus: ausschließlich staffApptTypes aus den Einstellungen verwenden
+  const staffTypes = settings?.staffApptTypes;
+  const types = (staffTypes && staffTypes.length) ? staffTypes : [
+    { name: 'Team-Meeting',      color: '#8b5cf6', duration: 30 },
+    { name: 'Mitarbeitergespräch', color: '#a78bfa', duration: 60 },
+    { name: 'Kurzabstimmung',   color: '#c4b5fd', duration: 15 },
+  ];
+  if (isStaffMode) {
+    // Sektion umbenennen
+    const sectionTitle = document.querySelector('#step2 .section-title');
+    if (sectionTitle) sectionTitle.textContent = 'Terminart wählen (intern)';
+  }
+  // Build the pill list from resolved types
+  const wrap = $('apptTypeList');
+  wrap.innerHTML = '';
+  types.forEach(t => {
+    const pill = document.createElement('div');
+    pill.className = 'appt-type-pill';
+    pill.style.color = t.color;
+    pill.innerHTML = `
+      <span style="width:10px;height:10px;border-radius:3px;background:${t.color};display:inline-block;flex-shrink:0;"></span>
+      <span>${t.name}</span>
+      <span style="font-size:11px;opacity:.65;">· ${t.duration} Min.</span>`;
+    pill.addEventListener('click', () => {
+      document.querySelectorAll('.appt-type-pill').forEach(p => p.classList.remove('selected'));
+      pill.classList.add('selected');
+      selectedApptType = t;
+      $('apptTypeError').classList.add('hidden');
+    });
+    wrap.appendChild(pill);
+  });
+  wrap.querySelector('.appt-type-pill')?.click();
+}
+
+$('step1Next').addEventListener('click', () => {
+  if (!selectedApptType) { $('apptTypeError').classList.remove('hidden'); return; }
+  if (!calInitialized) { initCalendar(); calInitialized = true; }
+  goStep(3);
+});
+
+function initCalendar() {
+  const now = new Date();
+  calYear = now.getFullYear(); calMonth = now.getMonth();
+  renderCalendar();
+  $('calPrev').addEventListener('click', () => {
+    const now = new Date();
+    if (calYear === now.getFullYear() && calMonth === now.getMonth()) return;
+    calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; }
+    renderCalendar();
+  });
+  $('calNext').addEventListener('click', () => {
+    calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; }
+    renderCalendar();
+  });
+}
+
+function getDayConfig(jsDay) { return (settings?.dayConfigs || {})[jsDay] || null; }
+
+function isDayAvailable(date) {
+  const dc = getDayConfig(date.getDay());
+  if (!dc || !dc.enabled) return false;
+  const dateStr = `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
+  if ((settings?.blockedDates || []).includes(dateStr)) return false;
+  return true;
+}
+
+function renderCalendar() {
+  $('calTitle').textContent = `${months[calMonth]} ${calYear}`;
+  const grid = $('calGrid');
+  grid.innerHTML = '';
+  dayNames.forEach(d => {
+    const h = document.createElement('div');
+    h.className = 'cal-day-header'; h.textContent = d; grid.appendChild(h);
+  });
+  const today = new Date(); today.setHours(0,0,0,0);
+  const firstDow = new Date(calYear, calMonth, 1).getDay();
+  const leadingBlanks = firstDow === 0 ? 6 : firstDow - 1;
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+  for (let b = 0; b < leadingBlanks; b++) {
+    const el = document.createElement('div'); el.className = 'cal-day empty'; grid.appendChild(el);
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const date = new Date(calYear, calMonth, d);
+    const el = document.createElement('div');
+    el.textContent = d; el.className = 'cal-day';
+    const isPast  = date < today;
+    const isToday = date.toDateString() === today.toDateString();
+    const avail   = !isPast && isDayAvailable(date);
+    const isSel   = selectedDate && selectedDate.year === calYear && selectedDate.month === calMonth && selectedDate.day === d;
+    if (isPast) el.classList.add('past');
+    else if (!avail) el.classList.add('unavail');
+    else el.classList.add('free');
+    if (isToday && avail) el.classList.add('today-ring');
+    if (isSel) el.classList.add('selected');
+    if (avail) el.addEventListener('click', () => selectDay(calYear, calMonth, d));
+    grid.appendChild(el);
+  }
+}
+
+function selectDay(y, m, d) {
+  selectedDate = { year:y, month:m, day:d }; selectedTime = null;
+  $('step2Next').disabled = true;
+  renderCalendar(); renderTimeSlots(y, m, d);
+  $('timeSection').classList.remove('hidden');
+  setTimeout(() => $('timeSection').scrollIntoView({ behavior:'smooth', block:'nearest' }), 100);
+}
+
+// Prüft ob ein neuer Slot (isoStr, newDur Minuten) mit einem bestehenden Termin kollidiert.
+// Kollision tritt auf wenn sich die Zeitfenster überlappen:
+//   neuerStart < vorhandenerEnd  UND  neuerEnd > vorhandenerStart
+// Parst einen lokalen ISO-String (ohne Zeitzonenangabe) zuverlaessig als Lokalzeit.
+// new Date("YYYY-MM-DDTHH:MM") wird von manchen Browsern als UTC interpretiert –
+// daher manuelles Parsen fuer konsistentes Verhalten.
+function parseLocalISO(isoStr) {
+  const s = isoStr.slice(0, 16); // "YYYY-MM-DDTHH:MM"
+  const [datePart, timePart] = s.split('T');
+  const [yr, mo, dy] = datePart.split('-').map(Number);
+  const [hr, mi] = timePart.split(':').map(Number);
+  return new Date(yr, mo - 1, dy, hr, mi).getTime();
+}
+
+function slotConflicts(isoStr, newDur) {
+  const newStart = parseLocalISO(isoStr);
+  const newEnd   = newStart + newDur * 60000;
+  return takenSlots.some(slot => {
+    const existing = typeof slot === 'string' ? slot : slot.datetime;
+    const existDur = typeof slot === 'object' ? (slot.duration || 30) : 30;
+    const exStart  = parseLocalISO(existing);
+    const exEnd    = exStart + existDur * 60000;
+    return newStart < exEnd && newEnd > exStart;
+  });
+}
+
+function renderTimeSlots(y, m, d) {
+  const date = new Date(y, m, d);
+  const dc = getDayConfig(date.getDay());
+  const dur = selectedApptType?.duration || 30;
+  const grid = $('timeGrid');
+  grid.innerHTML = ''; $('noTimesMsg').classList.add('hidden');
+  if (!dc) { $('noTimesMsg').classList.remove('hidden'); return; }
+
+  const [startH, startM] = dc.start.split(':').map(Number);
+  const [endH, endM] = dc.end.split(':').map(Number);
+  const startMin = startH * 60 + startM, endMin = endH * 60 + endM;
+  let breakStart = Infinity, breakEnd = -Infinity;
+  if (dc.breakStart && dc.breakEnd) {
+    const [bsh, bsm] = dc.breakStart.split(':').map(Number);
+    const [beh, bem] = dc.breakEnd.split(':').map(Number);
+    breakStart = bsh*60+bsm; breakEnd = beh*60+bem;
+  }
+  const now = new Date(); const slots = [];
+  for (let t = startMin; t + dur <= endMin; t += 30) {
+    if (t >= breakStart && t < breakEnd) continue;
+    const slotH = Math.floor(t/60), slotMin = t%60;
+    const timeStr = `${pad(slotH)}:${pad(slotMin)}`;
+    const isoStr  = `${y}-${pad(m+1)}-${pad(d)}T${timeStr}`;
+    const slotDate = new Date(y, m, d, slotH, slotMin);
+    if (slotDate <= now) continue;
+    const isTaken = slotConflicts(isoStr, dur);
+    slots.push({ timeStr, isoStr, isTaken });
+  }
+
+  $('timeSectionTitle').textContent = `Uhrzeit – ${date.toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long'})}`;
+  if (slots.length === 0) { $('noTimesMsg').classList.remove('hidden'); return; }
+
+  slots.forEach(sl => {
+    const btn = document.createElement('div');
+    btn.className = 'time-slot' + (sl.isTaken ? ' taken' : '');
+    btn.textContent = sl.timeStr + ' Uhr';
+    if (!sl.isTaken) {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.time-slot').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedTime = sl.timeStr;
+        $('step2Next').disabled = false;
+      });
+    }
+    grid.appendChild(btn);
+  });
+}
+
+$('step2Back').addEventListener('click', () => goStep(2));
+$('step2Next').addEventListener('click', () => {
+  if (!selectedDate || !selectedTime) return;
+  // URL-Prefill (Mitarbeiter) hat Vorrang vor bookingLink-Daten
+  if (isPersonalized) {
+    if (prefillData.vorname)  $('b_vorname').value  = prefillData.vorname;
+    if (prefillData.nachname) $('b_nachname').value = prefillData.nachname;
+    if (prefillData.email)    $('b_email').value    = prefillData.email;
+    if (prefillData.telefon)  $('b_telefon').value  = prefillData.telefon;
+    // Felder sperren
+    ['b_vorname','b_nachname','b_email','b_telefon'].forEach(id => {
+      const el = $(id);
+      if (el && el.value) { el.setAttribute('readonly','true'); el.style.opacity='0.7'; el.style.cursor='not-allowed'; }
+    });
+  } else {
+    if (bookingLink.contactVorname)  $('b_vorname').value  = bookingLink.contactVorname;
+    if (bookingLink.contactNachname) $('b_nachname').value = bookingLink.contactNachname;
+    if (bookingLink.contactTelefon)  $('b_telefon').value  = bookingLink.contactTelefon;
+    if (bookingLink.contactEmail)    $('b_email').value    = bookingLink.contactEmail;
+  }
+  goStep(4);
+});
+
+$('step3Back').addEventListener('click', () => goStep(3));
+$('step3Next').addEventListener('click', () => {
+  const v = $('b_vorname').value.trim(), n = $('b_nachname').value.trim(), t = $('b_telefon').value.trim();
+  if (!v || !n || !t) { $('formError').classList.remove('hidden'); return; }
+  $('formError').classList.add('hidden');
+
+  // Neuer Mandant: Pflichtfelder prüfen
+  if ($('mandantMode').value === 'new') {
+    const mv = $('m_vorname').value.trim(), mn = $('m_nachname').value.trim();
+    if (!mv || !mn) {
+      $('mandantNewError').style.display = 'block';
+      return;
+    }
+    $('mandantNewError').style.display = 'none';
+    // Vorschau-Name für Summary setzen
+    $('linkedMandantName').value = mv + ' ' + mn;
+  }
+
+  buildSummary(); goStep(5);
+});
+
+function buildSummary() {
+  const { year:y, month:m, day:d } = selectedDate;
+  const mandantName = $('linkedMandantName')?.value || '';
+  const isNewMandant = $('mandantMode').value === 'new' && $('m_vorname').value.trim();
+  const mandantEmail = isNewMandant ? $('m_email').value.trim() : '';
+  const mandantTel   = isNewMandant ? $('m_telefon').value.trim() : '';
+  $('summaryBox').innerHTML = `
+    <div class="summary-row"><span class="summary-key">Terminart</span><span class="summary-val" style="color:${selectedApptType.color}">${selectedApptType.name} · ${selectedApptType.duration} Min.</span></div>
+    <div class="summary-row"><span class="summary-key">Datum</span><span class="summary-val">${formatDateDE(y,m,d)}</span></div>
+    <div class="summary-row"><span class="summary-key">Uhrzeit</span><span class="summary-val">${selectedTime} Uhr</span></div>
+    <div class="summary-row"><span class="summary-key">Name</span><span class="summary-val">${esc($('b_vorname').value.trim())} ${esc($('b_nachname').value.trim())}</span></div>
+    <div class="summary-row"><span class="summary-key">Telefon</span><span class="summary-val">${esc($('b_telefon').value.trim())}</span></div>
+    ${$('b_email').value.trim() ? `<div class="summary-row"><span class="summary-key">E-Mail</span><span class="summary-val">${esc($('b_email').value.trim())}</span></div>` : ''}
+    ${$('b_thema').value.trim() ? `<div class="summary-row"><span class="summary-key">Thema</span><span class="summary-val">${esc($('b_thema').value.trim())}</span></div>` : ''}
+    ${$('b_notizen').value.trim() ? `<div class="summary-row"><span class="summary-key">Nachricht</span><span class="summary-val">${esc($('b_notizen').value.trim())}</span></div>` : ''}
+    ${mandantName ? `
+    <div style="border-top:1px solid rgba(139,92,246,0.2);margin-top:8px;padding-top:8px;">
+      <div class="summary-row">
+        <span class="summary-key" style="color:#a78bfa;">👥 Dreier-Termin mit</span>
+        <span class="summary-val" style="color:#a78bfa;font-weight:600;">${esc(mandantName)}${isNewMandant ? ' <span style="font-size:10px;background:rgba(201,168,76,0.15);color:var(--gold);border-radius:4px;padding:1px 5px;">Neu</span>' : ''}</span>
+      </div>
+      ${mandantTel ? `<div class="summary-row"><span class="summary-key" style="color:#a78bfa;">Telefon</span><span class="summary-val">${esc(mandantTel)}</span></div>` : ''}
+      ${mandantEmail ? `<div class="summary-row"><span class="summary-key" style="color:#a78bfa;">E-Mail</span><span class="summary-val">${esc(mandantEmail)}</span></div>` : ''}
+    </div>` : ''}
+  `;
+}
+
+$('step4Back').addEventListener('click', () => goStep(4));
+$('submitBtn').addEventListener('click', async () => {
+  $('datenschutzError').classList.add('hidden');
+  if (!$('datenschutzCheck').checked) {
+    $('datenschutzError').classList.remove('hidden');
+    return;
+  }
+  $('submitBtn').disabled = true;
+  $('submitBtn').innerHTML = '<i class="ti ti-loader" style="display:inline-block;animation:spinInline .7s linear infinite;"></i> Wird gesendet…';
+  $('submitError').classList.add('hidden');
+
+  const { year:y, month:m, day:d } = selectedDate;
+  const iso = `${y}-${pad(m+1)}-${pad(d)}T${selectedTime}:00`;
+  const vorname  = $('b_vorname').value.trim();
+  const nachname = $('b_nachname').value.trim();
+  const telefon  = $('b_telefon').value.trim();
+  const email    = $('b_email').value.trim();
+  const ort      = $('b_ort').value.trim();
+  const thema    = $('b_thema').value.trim();
+  const notizen  = $('b_notizen').value.trim();
+  const linkedMandantId   = $('linkedMandantId')?.value.trim()   || null;
+  const linkedMandantName = $('linkedMandantName')?.value.trim() || null;
+  const mandantIsNew      = $('mandantMode').value === 'new' && $('m_vorname').value.trim();
+
+  // Neue Mandantendaten aus dem Formular lesen
+  const newMandant = mandantIsNew ? {
+    vorname:  $('m_vorname').value.trim(),
+    nachname: $('m_nachname').value.trim(),
+    telefon:  $('m_telefon').value.trim()  || null,
+    email:    $('m_email').value.trim()    || null,
+    ort:      $('m_ort').value.trim()      || null,
+    thema:    $('m_thema').value.trim()    || null,
+    notizen:  $('m_notizen').value.trim()  || null,
+  } : null;
+
+  try {
+    await buchen({
+      art: 'mitarbeiter', linkId, datetime: iso.slice(0, 16), mitarbeiterId: prefillData.id,
+      apptType: selectedApptType.name, dauer: selectedApptType.duration,
+      vorname, nachname, telefon, email, ort, thema, notizen,
+      mandant: newMandant,
+    });
+
+    document.querySelectorAll('.step-content').forEach(el => el.classList.remove('active'));
+    $('stepSuccess').classList.remove('hidden');
+    $('stepSuccess').classList.add('active');
+    $('stepsBar').classList.add('hidden');
+
+  } catch(e) {
+    console.error(e);
+    $('submitError').textContent = e.message;
+    $('submitError').classList.remove('hidden');
+    $('submitBtn').disabled = false;
+    $('submitBtn').innerHTML = '<i class="ti ti-send"></i> Termin anfragen';
+  }
+});
+
+
+// ── Mandant: nur neu eingeben, der Server erkennt vorhandene Kontakte selbst ──────────────────────────────────────────────────────
+
+init();
+
+// ── Schritt 0: Adresse ──────────────────────────────────────────────────────
+(function() {
+  const addrInputs = ['addr_strasse', 'addr_plz', 'addr_ort'];
+  function checkAddr() {
+    const filled = addrInputs.every(id => $(id).value.trim().length > 0);
+    $('step0Next').disabled = !filled;
+  }
+  addrInputs.forEach(id => $(id).addEventListener('input', checkAddr));
+  $('step0Next').addEventListener('click', () => {
+    const strasse = $('addr_strasse').value.trim();
+    const plz     = $('addr_plz').value.trim();
+    const ort     = $('addr_ort').value.trim();
+    if (!strasse || !plz || !ort) { $('addrError').classList.remove('hidden'); return; }
+    $('addrError').classList.add('hidden');
+    // Adresse in b_ort (Firestore-Feld) übertragen
+    $('b_ort').value = `${strasse}, ${plz} ${ort}`;
+    goStep(2);
+  });
+})();
+
+</script>
+</body>
+</html>

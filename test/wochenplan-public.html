@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta name="robots" content="noindex">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Wochenplan</title>
+  <link rel="stylesheet" href="schriften/schriften.css" />
+  <link rel="icon" href="icon-192.png" />
+  <style>
+    :root { --navy:#0d1a30; --mid:#14243f; --gold:#d6b566; --text:#f4f0e7; --text2:#bcc4d2; --line:rgba(226,214,184,.16); --frei:#58c08a; }
+    * { box-sizing:border-box; margin:0; }
+    body { background:var(--navy); color:var(--text); font:16px/1.5 'DM Sans',sans-serif; min-height:100vh; -webkit-font-smoothing:antialiased; }
+    [hidden] { display:none !important; }
+    h1, h2, .jetzt-titel { font-family:'Playfair Display',serif; font-weight:600; line-height:1.2; font-variant-numeric:lining-nums; }
+    button, input { font:inherit; color:inherit; }
+    :focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+    .btn { background:var(--gold); color:#141b2a; border:0; border-radius:10px; padding:13px 20px; font-weight:600; cursor:pointer; }
+    .btn:disabled { opacity:.5; }
+    #login { max-width:380px; margin:0 auto; padding:18vh 20px 40px; }
+    #login h1 { font-size:32px; margin-bottom:8px; }
+    #login p { color:var(--text2); margin-bottom:24px; }
+    #login label { display:block; font-size:14px; color:var(--text2); margin-bottom:6px; }
+    #login input { width:100%; background:var(--mid); border:1px solid var(--line); border-radius:10px; padding:13px 14px; margin-bottom:12px; }
+    #login .btn { width:100%; }
+    .fehler { color:#f08a7d; font-size:14px; margin-top:12px; }
+    main { max-width:720px; margin:0 auto; padding:28px 20px 60px; }
+    .jetzt { background:var(--mid); border-radius:18px; padding:26px 26px 24px; margin-bottom:34px; }
+    .jetzt-titel { font-size:32px; display:flex; align-items:center; gap:14px; }
+    .punkt { width:14px; height:14px; border-radius:50%; background:var(--frei); flex:none; }
+    .jetzt.belegt .punkt { background:var(--gold); }
+    .jetzt p { color:var(--text2); margin-top:8px; }
+    .jetzt .wo { color:var(--text); font-weight:500; }
+    nav { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
+    nav h2 { font-size:20px; text-align:center; }
+    nav button { background:none; border:1px solid var(--line); border-radius:10px; min-width:46px; height:46px; cursor:pointer; font-size:18px; }
+    .tag { padding:20px 0 6px; }
+    .tag h3 { font-size:15px; font-weight:600; color:var(--gold); margin-bottom:4px; }
+    .termin { display:grid; grid-template-columns:128px 1fr; gap:14px; padding:12px 0; border-top:1px solid var(--line); }
+    .termin time { font-variant-numeric:tabular-nums; font-weight:500; }
+    .termin .ort { overflow-wrap:anywhere; }
+    .termin small { display:block; color:var(--text2); font-size:14px; }
+    .termin.laeuft time { color:var(--gold); }
+    .leer, footer { color:var(--text2); padding:26px 0; }
+    footer { font-size:14px; }
+    @media (max-width:460px) { .jetzt { padding:20px; } .jetzt-titel { font-size:26px; } .termin { grid-template-columns:104px 1fr; } }
+  </style>
+</head>
+<body>
+<form id="login" hidden>
+  <h1>Wochenplan</h1>
+  <p>Hier siehst du, wo Nawin gerade ist und wann er im Termin steckt.</p>
+  <label for="pw">Passwort</label>
+  <input id="pw" type="password" autocomplete="current-password" required />
+  <button class="btn" id="los">Anzeigen</button>
+  <div class="fehler" id="fehler" role="alert" hidden></div>
+</form>
+
+<main id="plan" hidden>
+  <section class="jetzt" id="jetzt" aria-live="polite">
+    <div class="jetzt-titel"><span class="punkt"></span><span id="status"></span></div>
+    <p id="statusText"></p>
+  </section>
+  <nav>
+    <button id="zurueck" aria-label="Vorige Woche">←</button>
+    <h2 id="woche"></h2>
+    <button id="weiter" aria-label="Nächste Woche">→</button>
+  </nav>
+  <div id="tage"></div>
+  <footer id="stand"></footer>
+</main>
+
+<script type="module">
+import { api } from './api.js';
+const $ = id => document.getElementById(id);
+const ARTEN = { mandant: 'Mandantentermin', privat: 'Privater Termin', mitarbeiter: 'Mitarbeitertermin', mandantMitarbeiter: 'Mandant eines Mitarbeiters' };
+let termine = [], versatz = 0, stand = null;
+
+const uhr = d => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const gleicherTag = (a, b) => a.toDateString() === b.toDateString();
+const wann = d => { const h = new Date(), m = new Date(h); m.setDate(h.getDate() + 1);
+  return gleicherTag(d, h) ? `heute um ${uhr(d)} Uhr` : gleicherTag(d, m) ? `morgen um ${uhr(d)} Uhr` : `${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })} um ${uhr(d)} Uhr`; };
+const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
+
+async function laden() {
+  const r = await api('/wochenplan');
+  termine = r.termine.map(t => { const von = new Date(t.datetime); return { ...t, von, bis: new Date(+von + t.dauer * 60000) }; }).sort((a, b) => a.von - b.von);
+  stand = new Date(); zeigen();
+}
+
+function zeigen() {
+  const jetzt = new Date();
+  // Offene Anfragen und ganztägige Einträge zählen nicht als „im Termin“
+  const fest = termine.filter(t => !t.offen && t.dauer < 1440);
+  const laufend = fest.filter(t => t.von <= jetzt && t.bis > jetzt), next = fest.find(t => t.von > jetzt);
+  $('jetzt').classList.toggle('belegt', laufend.length > 0);
+  $('statusText').replaceChildren();
+  if (laufend.length) {
+    let ende = Math.max(...laufend.map(t => +t.bis)), dazu;
+    while ((dazu = fest.find(t => +t.von <= ende && +t.bis > ende))) ende = +dazu.bis; // direkt anschließende Termine mitzählen
+    $('status').textContent = `Im Termin bis ${uhr(new Date(ende))} Uhr`;
+    const ort = laufend.find(t => t.ort)?.ort;
+    if (ort) $('statusText').append(el('span', 'wo', ort));
+  } else {
+    $('status').textContent = 'Gerade frei';
+    $('statusText').textContent = next ? `Nächster Termin ${wann(next.von)}${next.ort ? ', ' + next.ort : ''}` : 'Es steht kein weiterer Termin an.';
+  }
+
+  const mo = new Date(jetzt); mo.setHours(0, 0, 0, 0); mo.setDate(mo.getDate() - (mo.getDay() + 6) % 7 + versatz * 7);
+  const so = new Date(mo); so.setDate(mo.getDate() + 6);
+  $('woche').textContent = versatz === 0 ? 'Diese Woche' : versatz === 1 ? 'Nächste Woche' : `${mo.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })} bis ${so.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}`;
+  $('zurueck').disabled = versatz === 0; $('zurueck').style.opacity = versatz === 0 ? .35 : 1;
+  const tage = $('tage'); tage.replaceChildren();
+  for (let i = 0; i < 7; i++) {
+    const tag = new Date(mo); tag.setDate(mo.getDate() + i);
+    const liste = termine.filter(t => gleicherTag(t.von, tag) && t.bis > jetzt);
+    if (!liste.length) continue;
+    const box = el('section', 'tag'); box.append(el('h3', '', (gleicherTag(tag, jetzt) ? 'Heute, ' : '') + tag.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })));
+    for (const t of liste) {
+      const z = el('div', 'termin' + (t.von <= jetzt && !t.offen ? ' laeuft' : ''));
+      const rechts = el('div'); rechts.append(el('div', 'ort', t.ort || ARTEN[t.art] || 'Termin'));
+      const klein = [t.ort ? ARTEN[t.art] : '', t.offen ? 'noch nicht bestätigt' : ''].filter(Boolean).join(', '); if (klein) rechts.append(el('small', '', klein));
+      z.append(el('time', '', t.dauer >= 1440 ? 'Ganztägig' : `${uhr(t.von)} – ${uhr(t.bis)}`), rechts); box.append(z);
+    }
+    tage.append(box);
+  }
+  if (!tage.children.length) tage.append(el('p', 'leer', 'In dieser Woche stehen keine Termine mehr an.'));
+  $('stand').textContent = `Stand ${uhr(stand)} Uhr. Die Seite aktualisiert sich von selbst.`;
+}
+
+async function start() { try { await laden(); $('login').hidden = true; $('plan').hidden = false; } catch (e) { $('plan').hidden = true; $('login').hidden = false; if (e.status !== 401) { $('fehler').textContent = e.message; $('fehler').hidden = false; } } }
+$('login').addEventListener('submit', async ev => {
+  ev.preventDefault(); $('los').disabled = true; $('fehler').hidden = true;
+  try { await api('/wochenplan/login', { passwort: $('pw').value.trim() }); await start(); }
+  catch (e) { $('fehler').textContent = e.message; $('fehler').hidden = false; }
+  $('los').disabled = false;
+});
+$('zurueck').onclick = () => { if (versatz > 0) { versatz--; zeigen(); } };
+$('weiter').onclick = () => { if (versatz < 15) { versatz++; zeigen(); } };
+setInterval(() => { if (!$('plan').hidden) laden().catch(() => stand && zeigen()); }, 120000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('plan').hidden) laden().catch(() => {}); });
+start();
+</script>
+</body>
+</html>

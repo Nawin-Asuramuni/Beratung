@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="UTF-8"/>
+<link rel="stylesheet" href="schriften/schriften.css">
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Telis Finanz AG</title>
+  <link rel="stylesheet" href="schriften/icons.css" />
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --navy:#0A1628;--blue:#185FA5;--blue-mid:#2678C5;
+  --blue-light:#E6F1FB;--teal:#0F6E56;--teal-light:#E1F5EE;
+  --gold:#BA7517;--gold-light:#FAEEDA;--white:#ffffff;
+  --char-w:clamp(240px,24vw,460px);
+}
+body{background:#0A1628;font-family:'DM Sans',sans-serif;margin:0;min-height:100vh;overflow:hidden;}
+.outer{width:100vw;height:100vh;overflow:hidden;background:var(--navy);display:flex;flex-direction:column;}
+.main-area{display:flex;flex:1;min-height:0;position:relative;}
+.char-col{
+  width:var(--char-w);flex-shrink:0;position:relative;
+  background:linear-gradient(180deg,rgba(23,95,165,0.1) 0%,rgba(15,110,86,0.07) 100%);
+  border-right:0.5px solid rgba(255,255,255,0.07);
+  display:flex;align-items:flex-end;justify-content:center;overflow:hidden;
+}
+.char-col::before{content:'';position:absolute;top:-50px;left:-50px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(23,95,165,0.22) 0%,transparent 70%);pointer-events:none;}
+.char-col img{width:100%;height:100%;object-fit:cover;object-position:center top;filter:drop-shadow(0 0 22px rgba(23,95,165,0.32));transform:scale(1.15);transform-origin:center top;}
+.char-label{position:absolute;top:14px;left:0;right:0;text-align:center;font-size:clamp(9px,0.9vw,13px);letter-spacing:2.5px;text-transform:uppercase;color:rgba(255,255,255,0.28);font-weight:500;}
+.slides-area{flex:1;overflow:hidden;position:relative;}
+.slides-track{display:flex;width:700%;height:100%;transition:transform 0.75s cubic-bezier(0.77,0,0.175,1);}
+.slide{width:14.2857%;height:100%;flex-shrink:0;padding:clamp(34px,5vh,70px) clamp(38px,6vw,110px) clamp(34px,5vh,70px) clamp(34px,4vw,64px);display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden;}
+.blob{position:absolute;top:-80px;right:-80px;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(23,95,165,0.1) 0%,transparent 70%);pointer-events:none;}
+.tlogo{font-size:clamp(9px,0.85vw,13px);letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,0.22);margin-bottom:clamp(16px,2vh,26px);font-weight:500;}
+.stag{display:inline-block;font-size:clamp(9px,0.85vw,13px);font-weight:500;letter-spacing:2px;text-transform:uppercase;padding:clamp(3px,0.4vh,6px) clamp(10px,1vw,16px);border-radius:20px;margin-bottom:clamp(13px,1.8vh,22px);width:fit-content;}
+.t-teal{color:var(--teal);background:var(--teal-light);}
+.t-gold{color:var(--gold);background:var(--gold-light);}
+.t-blue{color:#185FA5;background:var(--blue-light);}
+h2.st{font-family:'Playfair Display',serif;font-size:clamp(25px,3.4vw,54px);font-weight:700;color:var(--white);line-height:1.2;margin-bottom:clamp(10px,1.6vh,20px);max-width:14em;}
+.div{width:clamp(34px,3vw,54px);height:3px;background:var(--gold);margin-bottom:clamp(14px,2vh,24px);border-radius:1px;}
+.sdesc{font-size:clamp(13px,1.35vw,20px);color:rgba(255,255,255,0.52);line-height:1.6;margin-bottom:clamp(14px,2vh,26px);font-weight:300;max-width:34em;}
+.pts{list-style:none;display:flex;flex-direction:column;gap:clamp(8px,1.3vh,16px);}
+.pts li{display:flex;align-items:flex-start;gap:10px;font-size:clamp(12px,1.25vw,18px);color:rgba(255,255,255,0.82);line-height:1.4;max-width:38em;}
+.pts li::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--gold);flex-shrink:0;margin-top:7px;}
+.hl{background:linear-gradient(135deg,rgba(186,117,23,0.13) 0%,rgba(23,95,165,0.13) 100%);border:0.5px solid rgba(186,117,23,0.28);border-radius:10px;padding:clamp(12px,2vh,22px) clamp(15px,2vw,28px);margin-top:clamp(13px,2vh,24px);max-width:34em;}
+.hl-v{font-family:'Playfair Display',serif;font-size:clamp(18px,2vw,30px);font-weight:700;color:var(--gold);}
+.hl-s{font-size:clamp(11px,1.1vw,16px);color:rgba(255,255,255,0.42);margin-top:3px;}
+.srow{display:flex;gap:clamp(9px,1.2vw,20px);margin-top:clamp(10px,1.8vh,20px);}
+.sbox{background:rgba(255,255,255,0.07);border:0.5px solid rgba(255,255,255,0.1);border-radius:10px;padding:clamp(10px,1.8vh,20px) clamp(13px,1.6vw,22px);flex:1;}
+.sv{font-family:'Playfair Display',serif;font-size:clamp(19px,2.4vw,38px);font-weight:700;color:var(--gold);}
+.sl{font-size:clamp(10px,1vw,14px);color:rgba(255,255,255,0.42);margin-top:3px;line-height:1.3;}
+.progress-bar{position:absolute;bottom:0;left:0;height:2px;background:linear-gradient(90deg,var(--gold) 0%,var(--blue-mid) 100%);transition:width 0.75s cubic-bezier(0.77,0,0.175,1);pointer-events:none;}
+.end-screen{display:none;flex-direction:column;align-items:center;justify-content:center;padding:36px 40px;position:absolute;inset:0;background:var(--navy);z-index:20;animation:fadeIn 0.6s ease;}
+.end-screen.show{display:flex;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.end-bg-char{position:absolute;right:-20px;bottom:0;height:95%;opacity:0.18;pointer-events:none;overflow:hidden;}
+.end-bg-char img{height:118%;transform:translateY(0);}
+.end-ttl{font-family:'Playfair Display',serif;font-size:clamp(21px,2.6vw,38px);font-weight:700;color:var(--white);text-align:center;margin-bottom:8px;}
+.end-sub{font-size:clamp(12px,1.1vw,16px);color:rgba(255,255,255,0.4);text-align:center;margin-bottom:clamp(28px,4vh,48px);}
+.cta-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,1.6vw,26px);width:100%;max-width:clamp(440px,38vw,620px);position:relative;z-index:2;}
+.cta{border-radius:16px;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;padding:clamp(18px,2.6vh,32px) clamp(16px,1.8vw,26px);display:flex;flex-direction:column;align-items:center;gap:8px;transition:all 0.22s;position:relative;overflow:hidden;}
+.cta:hover{transform:translateY(-3px);}
+.cta:active{transform:translateY(0);}
+.cta-p{background:linear-gradient(135deg,#BA7517 0%,#EF9F27 100%);}
+.cta-b{background:linear-gradient(135deg,#0C447C 0%,#2678C5 100%);}
+.cta-ico{font-size:clamp(26px,2.6vw,40px);}
+.cta-ttl{font-size:clamp(14px,1.4vw,20px);font-weight:500;color:#fff;}
+.cta-sub{font-size:clamp(10px,1vw,14px);color:rgba(255,255,255,0.55);text-align:center;line-height:1.4;}
+.cta-p .cta-ttl{color:#1a0f00;}
+.cta-p .cta-sub{color:rgba(26,15,0,0.55);}
+.back-btn{margin-top:16px;background:rgba(255,255,255,0.07);border:0.5px solid rgba(255,255,255,0.14);color:rgba(255,255,255,0.6);font-size:11px;padding:7px 18px;border-radius:20px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:background 0.2s;position:relative;z-index:2;}
+.back-btn:hover{background:rgba(255,255,255,0.14);}
+.bottom-bar{border-top:0.5px solid rgba(255,255,255,0.07);display:flex;align-items:center;padding:clamp(9px,1.4vh,16px) clamp(16px,1.6vw,28px);padding-left:calc(var(--char-w) + 10px);gap:12px;background:rgba(0,0,0,0.22);}
+.dots{display:flex;gap:6px;flex:1;}
+.dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,0.2);cursor:pointer;transition:all 0.3s;}
+.dot.active{background:var(--gold);width:18px;border-radius:3px;}
+.nbtn{width:clamp(30px,2.6vw,42px);height:clamp(30px,2.6vw,42px);border-radius:50%;background:rgba(255,255,255,0.07);border:0.5px solid rgba(255,255,255,0.13);color:white;font-size:clamp(15px,1.3vw,19px);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background 0.2s;user-select:none;}
+.nbtn:hover{background:rgba(255,255,255,0.15);}
+.spk{width:clamp(30px,2.6vw,42px);height:clamp(30px,2.6vw,42px);border-radius:50%;background:rgba(186,117,23,0.14);border:0.5px solid rgba(186,117,23,0.32);color:var(--gold);font-size:clamp(14px,1.2vw,18px);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background 0.2s;}
+.spk:hover{background:rgba(186,117,23,0.26);}
+.spk.on{background:rgba(186,117,23,0.32);animation:pulse 1.1s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.55}}
+@media(max-width:640px){
+  :root{--char-w:120px;}
+  .slide{padding:24px 20px;}
+  h2.st{font-size:21px;}
+}
+</style>
+</head>
+<body>
+<div class="outer">
+  <div class="main-area">
+    <div class="char-col">
+      <div class="char-label">Dein Berater</div>
+      <img src="./medien/66ccc9e23b18.jpg" alt="Berater"/>
+    </div>
+    <div class="slides-area" id="sa">
+      <div class="slides-track" id="track">
+        <div class="slide"><div class="blob"></div><div class="tlogo">Telis Finanz AG</div><div class="stag t-teal">Schritt 1 von 7</div><h2 class="st">Detaillierte<br>Finanzanalyse</h2><div class="div"></div><p class="sdesc">Wir beginnen mit einer lückenlosen Erfassung aller Haushaltsdaten – von der Abschlagszahlung für Strom bis zur Zahnzusatzversicherung.</p><ul class="pts"><li>Lückenlos und vollständig erfasst</li><li>Verarbeitet mit modernsten Technologien</li><li>Vollständiger Überblick deiner gesamten Finanzsituation</li></ul></div>
+        <div class="slide"><div class="blob"></div><div class="tlogo">Telis Finanz AG</div><div class="stag t-blue">Schritt 2 von 7</div><h2 class="st">Dein neutrales<br>Finanzgutachten</h2><div class="div"></div><p class="sdesc">Auswertung im neutralen Rechenzentrum mit marktführenden Vergleichsprogrammen und patentierter Software – individuell auf dich abgestimmt.</p><ul class="pts"><li>Detailliertes, persönliches Finanzgutachten</li><li>Individuell abgestimmt auf deine Wünsche &amp; Ziele</li><li>Konkrete Handlungsempfehlungen in der Beratung</li></ul></div>
+        <div class="slide"><div class="blob"></div><div class="tlogo">Telis Finanz AG</div><div class="stag t-gold">Schritt 3 von 7</div><h2 class="st">Dein wirtschaftlicher<br>Gesamtvorteil</h2><div class="div"></div><p class="sdesc">In der Beratung zeige ich dir, wie wir gemeinsam rund 10 % deines Jahresnettoeinkommens jährlich zurückgewinnen – durch vier gezielte Hebel.</p><ul class="pts"><li>Nutzung staatlicher Förderungen</li><li>Senkung der Versicherungskosten</li><li>Senkung der Energiekosten</li><li>Senkung der Bankkosten</li></ul></div>
+        <div class="slide"><div class="blob"></div><div class="tlogo">Telis Finanz AG</div><div class="stag t-blue">Schritt 4 von 7</div><h2 class="st">Dein persönlicher<br>Serviceordner</h2><div class="div"></div><p class="sdesc">Gemeinsam richten wir einen Serviceordner mit allen aktuellen Finanzdokumenten ein – damit du nie wieder suchen musst.</p><ul class="pts"><li>Alle Finanzunterlagen ordentlich sortiert</li><li>Immer auf dem aktuellsten Stand</li><li>Alles mit einem Griff zur Hand</li></ul><div class="hl"><div class="hl-v">Ordnung schafft Freiheit.</div><div class="hl-s">Nie wieder Papierchaos oder verpasste Fristen.</div></div></div>
+        <div class="slide"><div class="blob"></div><div class="tlogo">Telis Finanz AG</div><div class="stag t-gold">Schritt 5 von 7</div><h2 class="st">24 Stunden<br>Mandantenservice</h2><div class="div"></div><p class="sdesc">Du erhältst eine direkte Telefonnummer für unseren Mandantenservice – rund um die Uhr erreichbar, 365 Tage im Jahr.</p><div class="srow"><div class="sbox"><div class="sv">24/7</div><div class="sl">Erreichbarkeit, jederzeit</div></div><div class="sbox"><div class="sv">16 Sek.</div><div class="sl">Durchschn. Wartezeit</div></div><div class="sbox"><div class="sv">365</div><div class="sl">Tage im Jahr verfügbar</div></div></div></div>
+        <div class="slide"><div class="blob"></div><div class="tlogo">Telis Finanz AG</div><div class="stag t-teal">Schritt 6 von 7</div><h2 class="st">Dein digitales<br>Mandantenportal</h2><div class="div"></div><p class="sdesc">Ein umfassendes und übersichtliches Portal – alle Finanzinformationen jederzeit griffbereit.</p><ul class="pts"><li>Übersichtliche Aufstellung aller Einnahmen &amp; Ausgaben</li><li>Absicherungsgrad jederzeit im Blick</li><li>Direkter Kontakt zu deinem Berater</li><li>Sicherer Datentresor &amp; schnelle Schadensmeldung</li></ul></div>
+        <div class="slide"><div class="blob"></div><div class="tlogo">Telis Finanz AG</div><div class="stag t-blue">Schritt 7 von 7</div><h2 class="st">Vertragsmanagement<br>&amp; Servicetermin</h2><div class="div"></div><p class="sdesc">Um immer up to date zu bleiben, aktualisiere ich deine Haushaltsdaten jedes Jahr einmalig aufs Neue.</p><ul class="pts"><li>Finanztermine auf einen Blick</li><li>Erinnerung vor Fristabläufen</li><li>Infos über gesetzliche Neuerungen</li><li>Jährlicher Servicetermin zur Datenaktualisierung</li></ul></div>
+      </div>
+      <div class="end-screen" id="endScreen">
+        <div class="end-bg-char"><img src="./medien/66ccc9e23b18.jpg" alt=""/></div>
+        <div style="position:relative;z-index:2;width:100%;display:flex;flex-direction:column;align-items:center;">
+          <div style="font-size:9px;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,0.25);margin-bottom:14px;font-weight:500;">Telis Finanz AG</div>
+          <div class="end-ttl">Bereit für deinen persönlichen<br>Finanzvorteil?</div>
+          <div class="end-sub">Wähle die passende Beratung – ich melde mich umgehend bei dir</div>
+          <div class="cta-grid">
+            <button class="cta cta-p" onclick="openBooking(event,'privat')"><span class="cta-ico">🏠</span><span class="cta-ttl">Privater Haushalt</span><span class="cta-sub">Für Familien &amp;<br>Einzelpersonen</span></button>
+            <button class="cta cta-b" onclick="openBooking(event,'unternehmen')"><span class="cta-ico">🏢</span><span class="cta-ttl">Unternehmen</span><span class="cta-sub">Für Selbstständige<br>&amp; Firmen</span></button>
+          </div>
+          <button class="back-btn" onclick="hideEnd()">‹ Zurück zur Präsentation</button>
+        </div>
+      </div>
+      <div class="progress-bar" id="prog" style="width:14.2857%;"></div>
+    </div>
+  </div>
+  <div class="bottom-bar">
+    <div class="dots" id="dots"></div>
+    <button class="spk" id="spkBtn" title="Abspielen" onclick="toggleSpeak()">🔊</button>
+    <button class="spk" id="pauseBtn" title="Pause" onclick="togglePause()" style="display:none;">⏸</button>
+    <button class="nbtn" id="prev">‹</button>
+    <button class="nbtn" id="next">›</button>
+  </div>
+</div>
+<script>
+const TOTAL=7;
+let cur=0,speaking=false,paused=false,autoTimer=null,currentAudio=null;
+const track=document.getElementById('track');
+const prog=document.getElementById('prog');
+const dotsEl=document.getElementById('dots');
+const spkBtn=document.getElementById('spkBtn');
+const pauseBtn=document.getElementById('pauseBtn');
+const endScreen=document.getElementById('endScreen');
+const endScreenOriginalHTML=endScreen.innerHTML;
+
+const AUDIO=[
+  "./medien/69c335af87e5.mp3",
+  "./medien/be99e01119e9.mp3",
+  "./medien/2a73077f6390.mp3",
+  "./medien/fd80472718ab.mp3",
+  "./medien/2ed59babbcd3.mp3",
+  "./medien/0b532ee9088d.mp3",
+  "./medien/9909b356ecf4.mp3"
+];
+
+const dots=[];
+for(let i=0;i<=TOTAL;i++){
+  const d=document.createElement('div');
+  d.className='dot'+(i===0?' active':'');
+  d.addEventListener('click',()=>go(i));
+  dotsEl.appendChild(d);
+  dots.push(d);
+}
+
+function go(n){
+  if(n>=TOTAL){
+    clearTimeout(autoTimer);autoTimer=null;stopSpeak();
+    endScreen.classList.add('show');
+    dots.forEach((d,i)=>d.className='dot'+(i===TOTAL?' active':''));
+    return;
+  }
+  endScreen.classList.remove('show');
+  cur=(n+TOTAL)%TOTAL;
+  track.style.transform='translateX(-'+(cur*(100/TOTAL))+'%)';
+  prog.style.width=((cur+1)/TOTAL*100)+'%';
+  dots.forEach((d,i)=>d.className='dot'+(i===cur?' active':''));
+  if(speaking) playAudio(cur);
+  else resetTimer();
+}
+
+function resetTimer(){
+  clearTimeout(autoTimer);
+  autoTimer=setTimeout(()=>go(cur+1),7500);
+}
+
+function playAudio(idx){
+  if(currentAudio){currentAudio.pause();currentAudio=null;}
+  clearTimeout(autoTimer);
+  const audio=new Audio(AUDIO[idx]);
+  currentAudio=audio;
+  paused=false;
+  pauseBtn.style.display='flex';
+  pauseBtn.textContent='⏸';
+  spkBtn.textContent='🔇';
+  audio.play().catch(e=>console.error(e));
+  audio.onended=()=>{
+    if(speaking&&!paused) autoTimer=setTimeout(()=>go(cur+1),600);
+  };
+}
+
+function stopSpeak(){
+  if(currentAudio){currentAudio.pause();currentAudio=null;}
+  clearTimeout(autoTimer);autoTimer=null;
+  speaking=false;paused=false;
+  spkBtn.classList.remove('on');spkBtn.textContent='🔊';
+  pauseBtn.style.display='none';
+}
+
+function togglePause(){
+  if(!currentAudio)return;
+  if(paused){paused=false;currentAudio.play();pauseBtn.textContent='⏸';}
+  else{paused=true;currentAudio.pause();pauseBtn.textContent='▶';}
+}
+
+function toggleSpeak(){
+  if(speaking){stopSpeak();resetTimer();return;}
+  speaking=true;
+  spkBtn.classList.add('on');
+  playAudio(cur);
+}
+
+function hideEnd(){endScreen.classList.remove('show');endScreen.innerHTML=endScreenOriginalHTML;go(0);}
+
+function openBooking(e,type){
+  if(e) e.preventDefault();
+  clearTimeout(autoTimer);autoTimer=null;
+  const modal=document.getElementById('bookingModal');
+  modal.style.display='flex';
+  requestAnimationFrame(()=>{modal.style.opacity='1';});
+  const notizenField=document.getElementById('b_notizen');
+  if(notizenField && type){
+    const label = (type==='privat') ? 'Privater Haushalt' : 'Unternehmen';
+    notizenField.value = label;
+  }
+}
+
+function closeBooking(){
+  const modal=document.getElementById('bookingModal');
+  modal.style.opacity='0';
+  setTimeout(()=>{modal.style.display='none';},300);
+}
+
+document.getElementById('next').addEventListener('click',()=>go(cur+1));
+document.getElementById('prev').addEventListener('click',()=>{if(endScreen.classList.contains('show')){endScreen.innerHTML=endScreenOriginalHTML;go(TOTAL-1);}else{go(cur-1);}});
+
+resetTimer();
+</script>
+<div id="bookingModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.78);backdrop-filter:blur(6px);align-items:center;justify-content:center;opacity:0;transition:opacity 0.3s;">
+  <div id="bookingInner" style="position:relative;width:min(860px,95vw);max-height:92vh;background:#0f1f3d;border-radius:16px;overflow-y:auto;box-shadow:0 24px 80px rgba(0,0,0,0.6);display:flex;flex-direction:column;">
+    <!-- Header -->
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;background:#0D1B2A;flex-shrink:0;position:sticky;top:0;z-index:10;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9A84C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span style="color:#C9A84C;font-family:'DM Sans',sans-serif;font-size:14px;letter-spacing:2px;text-transform:uppercase;">Erstgespräch · 30 Min.</span>
+      </div>
+      <button onclick="closeBooking()" style="background:rgba(255,255,255,0.1);border:none;color:#fff;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;">✕</button>
+    </div>
+    <!-- Booking form content -->
+    <div id="bookingFormWrap" style="padding:0 0 24px;flex:1;">
+      <style>
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    #bookingModal {
+      --navy:    #0f1f3d;
+      --navy-mid:#162848;
+      --gold:    #c9a84c;
+      --gold-light:#e8c96a;
+      --gold-pale:#f5e8c0;
+      --cream:   #faf7f2;
+      --slate:   #6b7a99;
+      --border:  rgba(201,168,76,0.2);
+      --border2: rgba(201,168,76,0.35);
+      --text:    #faf7f2;
+      --text2:   rgba(255,255,255,0.65);
+      --text3:   rgba(255,255,255,0.4);
+      --green:   #2ecc71;
+      --red:     #e74c3c;
+      --radius:  10px;
+      --radius-lg:16px;
+    }
+    #bookingFormWrap {
+      min-height: 100%;
+      font-family: 'DM Sans', sans-serif;
+      background: var(--navy);
+      color: var(--text);
+      font-size: 15px;
+    }
+    #bookingFormWrap h1, #bookingFormWrap h2, #bookingFormWrap h3 { font-family: 'Playfair Display', serif; }
+
+    #bookingFormWrap { display: flex; flex-direction: column; align-items: center; padding: 0 16px 60px; position: relative; }
+
+    /* Noise texture */
+    #bookingFormWrap::before {
+      content:''; position:absolute; inset:0;
+      background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events:none; z-index:0; opacity:0.4;
+    }
+
+    .topbar {
+      display:flex; align-items:center; gap:16px;
+      padding:20px 0 16px; width:100%; max-width:600px;
+      border-bottom:1px solid var(--border); margin-bottom:8px;
+      position:relative; z-index:1;
+    }
+    .advisor-avatar {
+      width:52px; height:52px; border-radius:50%;
+      border:2px solid var(--gold); object-fit:cover; object-position:top;
+      background:var(--navy-mid); flex-shrink:0;
+    }
+    .logo-text { font-family:'Playfair Display',serif; font-size:16px; font-weight:700; color:var(--gold); }
+    .logo-sub { font-size:12px; color:var(--text2); margin-top:2px; }
+
+    /* Steps bar */
+    .steps {
+      display:flex; align-items:center; gap:0;
+      margin:18px 0 0; width:100%; max-width:600px;
+      position:relative; z-index:1;
+    }
+    .step { display:flex; flex-direction:column; align-items:center; flex:1; position:relative; }
+    .step::after {
+      content:''; position:absolute; top:14px; left:50%; width:100%;
+      height:2px; background:rgba(201,168,76,0.2); z-index:0;
+    }
+    .step:last-child::after { display:none; }
+    .step-dot {
+      width:28px; height:28px; border-radius:50%; z-index:1;
+      display:flex; align-items:center; justify-content:center;
+      font-size:12px; font-weight:600;
+      background:var(--navy-mid); border:2px solid rgba(201,168,76,0.25); color:var(--text3);
+      transition:all .2s;
+    }
+    .step.active .step-dot  { background:var(--gold); border-color:var(--gold); color:var(--navy); }
+    .step.done .step-dot    { background:var(--green); border-color:var(--green); color:#fff; }
+    .step-label { font-size:10px; color:var(--text3); margin-top:5px; text-transform:uppercase; letter-spacing:.05em; }
+    .step.active .step-label { color:var(--gold); font-weight:600; }
+    .step.done .step-label   { color:var(--green); }
+
+    /* Cards */
+    .card {
+      background:rgba(22,40,72,0.9); border:1px solid var(--border);
+      border-radius:var(--radius-lg); padding:28px 32px;
+      width:calc(100% - 64px); max-width:780px; margin-left:auto; margin-right:auto; backdrop-filter:blur(10px);
+      position:relative; z-index:1;
+    }
+    .card + .card { margin-top:14px; }
+
+    /* Calendar */
+    .cal-nav { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+    .cal-nav button {
+      background:rgba(201,168,76,0.1); border:1px solid var(--border2); color:var(--gold);
+      border-radius:8px; padding:6px 12px; cursor:pointer; font-size:16px; transition:all .15s;
+    }
+    .cal-nav button:hover { background:rgba(201,168,76,0.2); }
+    .cal-title { font-family:'Playfair Display',serif; font-size:16px; font-weight:700; color:var(--gold); }
+
+    .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+    .cal-day-header { text-align:center; font-size:11px; color:var(--text3); font-weight:600; padding:4px 0; text-transform:uppercase; }
+    .cal-day {
+      aspect-ratio:1; display:flex; align-items:center; justify-content:center;
+      border-radius:8px; font-size:13px; font-weight:500; transition:all .15s; cursor:default;
+    }
+    .cal-day.empty   { background:transparent; }
+    .cal-day.past    { color:var(--text3); opacity:.35; }
+    .cal-day.unavail { color:var(--text3); background:rgba(255,255,255,0.03); opacity:.4; }
+    .cal-day.free    { background:rgba(201,168,76,0.12); color:var(--gold); border:1px solid rgba(201,168,76,0.3); cursor:pointer; }
+    .cal-day.free:hover { background:rgba(201,168,76,0.25); }
+    .cal-day.selected { background:var(--gold); color:var(--navy); font-weight:700; }
+    .cal-day.today-ring { outline:2px solid var(--gold); outline-offset:1px; }
+
+    /* Time slots */
+    .time-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:4px; }
+    @media(max-width:400px){ .time-grid { grid-template-columns:repeat(2,1fr); } }
+    .time-slot {
+      padding:10px 6px; text-align:center; border-radius:8px; font-size:13px;
+      font-weight:500; cursor:pointer; transition:all .15s;
+      background:rgba(201,168,76,0.08); color:var(--gold);
+      border:1px solid rgba(201,168,76,0.25);
+    }
+    .time-slot:hover   { background:rgba(201,168,76,0.2); }
+    .time-slot.taken   { background:rgba(255,255,255,0.03); color:var(--text3); border-color:rgba(255,255,255,0.08); cursor:default; opacity:.5; }
+    .time-slot.selected { background:var(--gold); color:var(--navy); font-weight:700; border-color:var(--gold); }
+
+    /* Appointment type pills */
+    .appt-type-pill {
+      display:inline-flex; align-items:center; gap:8px;
+      padding:10px 16px; border-radius:24px; font-size:13px; font-weight:500;
+      cursor:pointer; border:2px solid transparent; transition:all .15s;
+      background:rgba(201,168,76,0.08);
+    }
+    .appt-type-pill.selected { border-color:currentColor; background:rgba(201,168,76,0.15); }
+    .appt-type-pill-wrap { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:4px; }
+
+    /* Form */
+    .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    @media(max-width:440px){ .form-grid { grid-template-columns:1fr; } }
+    .field { display:flex; flex-direction:column; gap:5px; }
+    .field.full { grid-column:1/-1; }
+    .field label { font-size:12px; color:var(--text3); font-weight:500; text-transform:uppercase; letter-spacing:.04em; }
+    .field input, .field select, .field textarea {
+      background:rgba(15,31,61,0.6); border:1px solid var(--border); color:var(--text);
+      border-radius:8px; padding:10px 14px; font-size:14px; font-family:inherit;
+      outline:none; transition:border-color .15s;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color:var(--gold); }
+    .field input::placeholder, .field textarea::placeholder { color:var(--text3); }
+    .field select option { background:var(--navy-mid); }
+
+    /* Buttons */
+    .btn-primary {
+      display:inline-flex; align-items:center; gap:7px; justify-content:center;
+      background:var(--gold); color:var(--navy); border:none; border-radius:var(--radius);
+      padding:12px 22px; font-size:14px; font-weight:700; cursor:pointer;
+      transition:background .15s, transform .1s; width:100%; margin-top:8px;
+      font-family:'DM Sans',sans-serif;
+    }
+    .btn-primary:hover { background:var(--gold-light); }
+    .btn-primary:active { transform:scale(0.98); }
+    .btn-primary:disabled { opacity:.5; cursor:default; }
+    .btn-ghost {
+      display:inline-flex; align-items:center; gap:6px; justify-content:center;
+      background:transparent; color:var(--text2); border:1px solid var(--border);
+      border-radius:var(--radius); padding:11px 18px; font-size:14px; cursor:pointer;
+      transition:all .15s; font-family:'DM Sans',sans-serif;
+    }
+    .btn-ghost:hover { background:rgba(255,255,255,0.05); color:var(--text); }
+
+    .section-title {
+      font-size:12px; font-weight:600; color:var(--gold); text-transform:uppercase;
+      letter-spacing:.08em; margin-bottom:16px;
+    }
+    .divider { border:none; border-top:1px solid var(--border); margin:18px 0; }
+
+    /* Summary */
+    .summary-box {
+      background:rgba(15,31,61,0.5); border:1px solid var(--border);
+      border-radius:var(--radius); padding:16px; margin-bottom:16px;
+    }
+    .summary-row { display:flex; gap:10px; padding:8px 0; font-size:14px; border-bottom:1px solid rgba(201,168,76,0.1); }
+    .summary-row:last-child { border-bottom:none; }
+    .summary-key { color:var(--text3); min-width:110px; flex-shrink:0; font-size:13px; }
+    .summary-val { color:var(--text); font-weight:500; }
+
+    .success-icon { font-size:52px; color:var(--green); display:block; text-align:center; margin-bottom:12px; }
+    .error-msg { color:var(--red); font-size:13px; margin-top:8px; }
+
+    #loadingScreen {
+      position:fixed; inset:0; background:var(--navy);
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      gap:14px; z-index:999;
+    }
+    .spinner {
+      width:36px; height:36px; border:3px solid rgba(201,168,76,0.2);
+      border-top-color:var(--gold); border-radius:50%;
+      animation:spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    @keyframes spinInline { to { transform:rotate(360deg); } }
+    .hidden { display:none !important; }
+    .step-content { display:none; }
+    .step-content.active { display:block; }
+    .not-found { text-align:center; padding:60px 20px; color:var(--text3); }
+    .not-found i { font-size:48px; display:block; margin-bottom:14px; color:var(--gold); }
+  
+      #bookingFormWrap .topbar { display: none !important; }
+      #bookingFormWrap .steps { max-width: 780px; margin: 0 auto; padding: 0 32px; }
+      </style>
+      
+
+<div id="loadingScreen">
+  <div class="spinner"></div>
+  <span style="color:var(--text2);font-size:14px;">Buchungsseite wird geladen…</span>
+</div>
+
+<div class="topbar">
+  <img class="advisor-avatar" id="advisorAvatar" src="Charakter.png" alt="Ihr Berater" onerror="this.style.display='none'" />
+  <div>
+    <div class="logo-text" id="topbarName">Unternehmensberatung</div>
+    <div class="logo-sub" id="topbarSub">Strategischer Vermögensaufbau · Wählen Sie Ihren Wunschtermin</div>
+  </div>
+</div>
+
+<div class="steps" id="stepsBar">
+  <div class="step active" id="stepDot1"><div class="step-dot">1</div><div class="step-label">Adresse</div></div>
+  <div class="step" id="stepDot2"><div class="step-dot">2</div><div class="step-label">Terminart</div></div>
+  <div class="step" id="stepDot3"><div class="step-dot">3</div><div class="step-label">Datum & Zeit</div></div>
+  <div class="step" id="stepDot4"><div class="step-dot">4</div><div class="step-label">Ihre Daten</div></div>
+  <div class="step" id="stepDot5"><div class="step-dot">5</div><div class="step-label">Bestätigung</div></div>
+</div>
+
+<!-- SCHRITT 0 – Adresse (neuer Einstieg) -->
+<div class="card step-content active" id="step1" data-addr-step="true" style="margin-top:16px;">
+  <div class="section-title">Ihre Adresse</div>
+  <p style="font-size:14px;color:var(--text2);margin-bottom:16px;line-height:1.6;">Bitte geben Sie Ihre vollständige Adresse an, damit wir Ihren Termin optimal vorbereiten können.</p>
+  <div class="field full">
+    <label>Straße und Hausnummer *</label>
+    <input type="text" id="addr_strasse" placeholder="Musterstraße 12" autocomplete="street-address" />
+  </div>
+  <div class="form-grid" style="margin-top:12px;">
+    <div class="field"><label>PLZ *</label><input type="text" id="addr_plz" placeholder="10115" autocomplete="postal-code" inputmode="numeric" maxlength="5" /></div>
+    <div class="field"><label>Ort *</label><input type="text" id="addr_ort" placeholder="Berlin" autocomplete="address-level2" /></div>
+  </div>
+  <p id="addrError" class="error-msg hidden">Bitte füllen Sie alle Adressfelder aus.</p>
+  <button class="btn-primary" id="step0Next" disabled style="margin-top:16px;">Weiter <i class="ti ti-arrow-right"></i></button>
+</div>
+
+<!-- SCHRITT 1 – Terminart wählen -->
+<div class="card step-content" id="step2" style="margin-top:16px;">
+  <div class="section-title">Terminart wählen</div>
+  <div class="appt-type-pill-wrap" id="apptTypeList"></div>
+  <p id="apptTypeError" class="error-msg hidden">Bitte wählen Sie eine Terminart aus.</p>
+  <button class="btn-primary" id="step1Next">Weiter <i class="ti ti-arrow-right"></i></button>
+</div>
+
+<!-- SCHRITT 2 – Datum & Zeit -->
+<div class="card step-content" id="step3" style="margin-top:16px;">
+  <div class="cal-nav">
+    <button id="calPrev"><i class="ti ti-chevron-left"></i></button>
+    <span class="cal-title" id="calTitle"></span>
+    <button id="calNext"><i class="ti ti-chevron-right"></i></button>
+  </div>
+  <div class="cal-grid" id="calGrid"></div>
+
+  <div id="timeSection" class="hidden" style="margin-top:20px;">
+    <hr class="divider" style="margin-top:0;" />
+    <div class="section-title" id="timeSectionTitle">Uhrzeit wählen</div>
+    <div class="time-grid" id="timeGrid"></div>
+    <p id="noTimesMsg" class="hidden" style="color:var(--text3);font-size:13px;margin-top:8px;">
+      An diesem Tag sind keine freien Zeiten mehr verfügbar.
+    </p>
+  </div>
+
+  <div style="display:flex;gap:8px;margin-top:18px;">
+    <button class="btn-ghost" id="step2Back" style="flex:1;margin-top:0;"><i class="ti ti-arrow-left"></i> Zurück</button>
+    <button class="btn-primary" id="step2Next" style="flex:2;margin-top:0;" disabled>Weiter <i class="ti ti-arrow-right"></i></button>
+  </div>
+</div>
+
+<!-- SCHRITT 3 – Kontaktdaten -->
+<div class="card step-content" id="step4" style="margin-top:16px;">
+  <div class="section-title">Ihre Kontaktdaten</div>
+  <div class="form-grid">
+    <div class="field"><label>Vorname *</label><input type="text" id="b_vorname" placeholder="Max" /></div>
+    <div class="field"><label>Nachname *</label><input type="text" id="b_nachname" placeholder="Mustermann" /></div>
+    <div class="field"><label>Telefonnummer *</label><input type="tel" id="b_telefon" placeholder="+49 171 1234567" /></div>
+    <div class="field"><label>E-Mail</label><input type="email" id="b_email" placeholder="ihre@email.de" /></div>
+    <div class="field"><label>Ort</label><input type="text" id="b_ort" placeholder="Berlin" /></div>
+    <div class="field"><label>Thema / Anliegen</label><input type="text" id="b_thema" placeholder="Worum geht es?" /></div>
+    <div class="field full"><label>Nachricht (optional)</label><textarea id="b_notizen" rows="3" placeholder="Weitere Informationen…"></textarea></div>
+  </div>
+  <p id="formError" class="error-msg hidden">Bitte füllen Sie alle Pflichtfelder (*) aus.</p>
+  <div style="display:flex;gap:8px;margin-top:4px;">
+    <button class="btn-ghost" id="step3Back" style="flex:1;margin-top:0;"><i class="ti ti-arrow-left"></i> Zurück</button>
+    <button class="btn-primary" id="step3Next" style="flex:2;margin-top:0;">Übersicht <i class="ti ti-arrow-right"></i></button>
+  </div>
+</div>
+
+<!-- SCHRITT 4 – Zusammenfassung -->
+<div class="card step-content" id="step5" style="margin-top:16px;">
+  <div class="section-title">Zusammenfassung</div>
+  <div class="summary-box" id="summaryBox"></div>
+  <p style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.6;">
+    <i class="ti ti-info-circle" style="color:var(--gold);"></i>
+    Mit dem Absenden wird Ihre Anfrage direkt übermittelt. Sie werden zeitnah kontaktiert.
+  </p>
+  <label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--text2);margin-bottom:10px;cursor:pointer;line-height:1.5;">
+    <input type="checkbox" id="datenschutzCheck" style="width:15px;height:15px;accent-color:var(--gold);flex-shrink:0;margin-top:2px;cursor:pointer;">
+    <span>Ich habe die <a href="datenschutz.html" target="_blank" style="color:var(--gold);text-decoration:underline;text-underline-offset:3px;">Datenschutzerklärung</a> gelesen und stimme der Verarbeitung der eingegebenen Daten zu. *</span>
+  </label>
+  <p id="datenschutzError" class="error-msg hidden">Bitte stimmen Sie der Datenschutzerklärung zu.</p>
+  <p id="submitError" class="error-msg hidden">Fehler beim Senden. Bitte versuchen Sie es erneut.</p>
+  <div style="display:flex;gap:8px;">
+    <button class="btn-ghost" id="step4Back" style="flex:1;margin-top:0;"><i class="ti ti-arrow-left"></i> Zurück</button>
+    <button class="btn-primary" id="submitBtn" style="flex:2;margin-top:0;"><i class="ti ti-send"></i> Termin anfragen</button>
+  </div>
+</div>
+
+<!-- SUCCESS -->
+<div class="card step-content hidden" id="stepSuccess" style="margin-top:16px;text-align:center;">
+  <i class="ti ti-circle-check success-icon"></i>
+  <h2 style="font-size:22px;margin-bottom:10px;color:var(--gold);">Anfrage eingegangen!</h2>
+  <p style="color:var(--text2);font-size:14px;line-height:1.7;">
+    Vielen Dank! Ihre Terminanfrage wurde erfolgreich übermittelt.<br/>
+    Ich prüfe Ihre Anfrage und melde mich schnellstmöglich bei Ihnen zur Bestätigung.
+  </p>
+  <div style="margin-top:20px;padding:16px;background:rgba(201,168,76,0.08);border:1px solid var(--border);border-radius:10px;">
+    <p style="font-size:13px;color:var(--text3);">Strategischer Vermögensaufbau · Unternehmensberatung</p>
+  </div>
+</div>
+
+<!-- NOT FOUND -->
+<div class="card not-found hidden" id="notFound" style="margin-top:16px;">
+  <i class="ti ti-unlink"></i>
+  <p style="font-size:18px;font-weight:700;color:var(--gold);margin-bottom:8px;font-family:'Playfair Display',serif;">Link nicht gültig</p>
+  <p style="font-size:14px;color:var(--text2);">Dieser Buchungslink ist abgelaufen oder wurde nicht korrekt aufgerufen.</p>
+</div>
+
+<script type="module">
+import { api, buchen, belegteZeiten } from "./api.js";
+
+// Eingaben und Link-Parameter nie als HTML ausgeben
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"'`]/g, ch => '&#' + ch.charCodeAt(0) + ';');
+}
+
+
+let bookingLink = null, settings = null, takenSlots = [];
+let selectedApptType = null, selectedDate = null, selectedTime = null;
+let calYear, calMonth, calInitialized = false;
+
+const months   = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const dayNames = ['Mo','Di','Mi','Do','Fr','Sa','So'];
+const pad = n => String(n).padStart(2,'0');
+const $ = id => document.getElementById(id);
+
+function formatDateDE(y, m, d) {
+  return new Date(y, m, d).toLocaleDateString('de-DE', { weekday:'long', day:'2-digit', month:'long', year:'numeric' });
+}
+
+const params = new URLSearchParams(location.search);
+const linkId = '7SItxf2rzT44kkVmxbiO';
+
+// ── Mitarbeiter-Modus: URL-Parameter auslesen ────────────────────────────────
+// ?mitarbeiter=1 aktiviert den internen Modus
+// ?name=Max+Muster / ?email=... / ?telefon=... füllen das Formular vor und sperren es
+const isStaffMode = false; // Mandanten-Modus fest aktiviert
+const prefillData = {
+  vorname:  params.get('vorname')  || '',
+  nachname: params.get('nachname') || '',
+  email:    params.get('email')    || '',
+  telefon:  params.get('telefon')  || '',
+  name:     params.get('name')     || '',   // Kurzform: "Max Muster"
+  id:       params.get('mid')      || '',   // optional: Mitarbeiter-ID für Referenz
+};
+// ?kontext=privat / ?kontext=unternehmen → kommt z.B. aus der Präsentation (FPG.html)
+// Wählt automatisch eine Terminart vor, überspringt Schritt 1 und befüllt die Nachricht
+const kontextParam = params.get('kontext') || '';
+const KONTEXT_LABELS = { privat: 'Privater Haushalt', unternehmen: 'Unternehmen' };
+const kontextLabel = KONTEXT_LABELS[kontextParam] || '';
+// Kurzform "name=Max+Muster" → vorname/nachname aufteilen falls nicht einzeln angegeben
+if (prefillData.name && !prefillData.vorname) {
+  const parts = prefillData.name.trim().split(/\s+/);
+  prefillData.vorname  = parts[0] || '';
+  prefillData.nachname = parts.slice(1).join(' ') || '';
+}
+const isPersonalized = isStaffMode && (prefillData.vorname || prefillData.email || prefillData.telefon);
+
+async function init() {
+  if (!linkId) { showNotFound(); return; }
+  try {
+    bookingLink = await api('/link/' + encodeURIComponent(linkId));
+  } catch(e) { showNotFound(); return; }
+
+  try {
+    settings = await api('/einstellungen');
+  } catch(e) { settings = {}; }
+
+  // Belegte Zeiten (Tracker und Google-Kalender) – der Server liefert nur Uhrzeiten, keine Namen
+  takenSlots = await belegteZeiten(90);
+
+  // ── Mitarbeiter-Modus: Topbar-Anpassung ──────────────────────────────
+  if (isStaffMode) {
+    const greetName = prefillData.vorname || bookingLink.contactVorname || '';
+    $('topbarSub').textContent = greetName
+      ? `Hallo ${greetName} – interner Terminbereich`
+      : 'Interner Terminbereich';
+    // Personalisiertes Formular vorausfüllen
+    if (isPersonalized) {
+      $('b_vorname').value  = prefillData.vorname;
+      $('b_nachname').value = prefillData.nachname;
+      $('b_email').value    = prefillData.email;
+      $('b_telefon').value  = prefillData.telefon;
+      // Felder sperren (Daten sind bekannt, sollen nicht geändert werden)
+      ['b_vorname','b_nachname','b_email','b_telefon'].forEach(id => {
+        const el = $(id);
+        if (el && el.value) {
+          el.setAttribute('readonly', 'true');
+          el.style.opacity = '0.7';
+          el.style.cursor  = 'not-allowed';
+        }
+      });
+      // Hinweis anzeigen
+      const hint = document.createElement('p');
+      hint.style.cssText = 'font-size:12px;color:rgba(139,92,246,0.9);margin-bottom:8px;display:flex;align-items:center;gap:6px;';
+      hint.innerHTML = '<i class="ti ti-lock" style="font-size:14px;"></i> Deine Daten sind bereits hinterlegt und wurden automatisch eingetragen.';
+      const formGrid = document.querySelector('.form-grid');
+      if (formGrid) formGrid.insertAdjacentElement('beforebegin', hint);
+    }
+  } else if (bookingLink.contactVorname) {
+    $('topbarSub').textContent = `Hallo ${bookingLink.contactVorname} – wählen Sie Ihren Wunschtermin`;
+  }
+  const ownerName = settings?.ownerName || bookingLink?.ownerName || '';
+  if (ownerName) {
+    $('topbarName').textContent = ownerName;
+    document.title = isStaffMode ? `Team-Termin bei ${ownerName}` : `Termin bei ${ownerName}`;
+  }
+
+  buildApptTypes();
+
+  // ── Mitarbeiter-Modus: Seitenbanner einblenden ─────────────────────────────
+  if (isStaffMode) {
+    const banner = document.createElement('div');
+    banner.style.cssText = `
+      width:100%;max-width:600px;margin:12px 0 4px;padding:10px 16px;
+      background:rgba(139,92,246,0.12);border:1px solid rgba(139,92,246,0.35);
+      border-radius:10px;display:flex;align-items:center;gap:10px;
+      font-size:13px;color:#a78bfa;position:relative;z-index:1;
+    `;
+    banner.innerHTML = `
+      <i class="ti ti-users" style="font-size:18px;flex-shrink:0;"></i>
+      <div>
+        <strong>Interner Terminbereich</strong>${isPersonalized ? ` – personalisiert für <strong>${esc(prefillData.vorname)} ${esc(prefillData.nachname)}</strong>` : ''}
+        <div style="font-size:11px;opacity:0.75;margin-top:1px;">
+          Dieser Link ist ausschließlich für interne Mitarbeiter-Termine.
+        </div>
+      </div>`;
+    // Insert after stepsBar
+    const stepsBar = $('stepsBar');
+    stepsBar.insertAdjacentElement('afterend', banner);
+  }
+
+
+  // ── Adress-Schritt: nur anzeigen wenn gmapsKey vorhanden ────────────────
+  const hasGmapsKey = !!(settings && settings.gmapsKey && settings.gmapsKey.trim());
+  if (!hasGmapsKey) {
+    // Adress-Step ausblenden und überspringen
+    const addrStep = document.querySelector('[data-addr-step]');
+    if (addrStep) {
+      addrStep.classList.remove('active');
+      addrStep.style.display = 'none';
+    }
+    // Step-Dot 1 (Adresse) ausblenden
+    const dot1 = $('stepDot1');
+    if (dot1) dot1.style.display = 'none';
+    // Terminart-Schritt überspringen, goStep(3) kommt von buildApptTypes()
+  }
+
+  $('loadingScreen').classList.add('hidden');
+}
+
+function showNotFound() {
+  $('loadingScreen').classList.add('hidden');
+  $('stepsBar').classList.add('hidden');
+  $('step1').classList.remove('active');
+  $('notFound').classList.remove('hidden');
+}
+
+function goStep(n) {
+  document.querySelectorAll('.step-content').forEach(el => el.classList.remove('active'));
+  $(`step${n}`).classList.add('active');
+  for (let i = 1; i <= 5; i++) {
+    const dot = $(`stepDot${i}`);
+    dot.classList.remove('active','done');
+    if (i < n) dot.classList.add('done');
+    else if (i === n) dot.classList.add('active');
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function buildApptTypes() {
+  // Im Mitarbeiter-Modus: staffApptTypes verwenden (falls vorhanden)
+  const staffTypes = settings?.staffApptTypes;
+  const clientTypes = settings?.apptTypes || bookingLink?.apptTypes || [
+    { name: 'Erstgespräch',    color: '#c9a84c', duration: 30 },
+    { name: 'Beratungstermin', color: '#e8c96a', duration: 60 },
+    { name: 'Folgegespräch',   color: '#f5e8c0', duration: 20 },
+  ];
+  const types = (isStaffMode && staffTypes && staffTypes.length) ? staffTypes : clientTypes;
+  if (isStaffMode) {
+    // Sektion umbenennen
+    const sectionTitle = document.querySelector('#step1 .section-title');
+    if (sectionTitle) sectionTitle.textContent = 'Terminart wählen (intern)';
+  }
+  // Build the pill list from resolved types
+  const wrap = $('apptTypeList');
+  wrap.innerHTML = '';
+  types.forEach(t => {
+    const pill = document.createElement('div');
+    pill.className = 'appt-type-pill';
+    pill.style.color = t.color;
+    pill.innerHTML = `
+      <span style="width:10px;height:10px;border-radius:3px;background:${t.color};display:inline-block;flex-shrink:0;"></span>
+      <span>${t.name}</span>
+      <span style="font-size:11px;opacity:.65;">· ${t.duration} Min.</span>`;
+    pill.addEventListener('click', () => {
+      document.querySelectorAll('.appt-type-pill').forEach(p => p.classList.remove('selected'));
+      pill.classList.add('selected');
+      selectedApptType = t;
+      $('apptTypeError').classList.add('hidden');
+    });
+    wrap.appendChild(pill);
+  });
+  // Erstgespräch (30 Min.) immer fest vorauswählen – Terminart-Schritt überspringen
+  selectedApptType = { name: 'Erstgespräch', color: '#c9a84c', duration: 30 };
+  const dot2a = $('stepDot2'); if (dot2a) dot2a.style.display = 'none';
+  if (!calInitialized) { initCalendar(); calInitialized = true; }
+  goStep(3);
+}
+
+$('step1Next').addEventListener('click', () => {
+  if (!selectedApptType) { $('apptTypeError').classList.remove('hidden'); return; }
+  if (!calInitialized) { initCalendar(); calInitialized = true; }
+  goStep(3);
+});
+
+function initCalendar() {
+  const now = new Date();
+  calYear = now.getFullYear(); calMonth = now.getMonth();
+  renderCalendar();
+  $('calPrev').addEventListener('click', () => {
+    const now = new Date();
+    if (calYear === now.getFullYear() && calMonth === now.getMonth()) return;
+    calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; }
+    renderCalendar();
+  });
+  $('calNext').addEventListener('click', () => {
+    calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; }
+    renderCalendar();
+  });
+}
+
+function getDayConfig(jsDay) { return (settings?.dayConfigs || {})[jsDay] || null; }
+
+function isDayAvailable(date) {
+  const dc = getDayConfig(date.getDay());
+  if (!dc || !dc.enabled) return false;
+  const dateStr = `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
+  if ((settings?.blockedDates || []).includes(dateStr)) return false;
+  return true;
+}
+
+function renderCalendar() {
+  $('calTitle').textContent = `${months[calMonth]} ${calYear}`;
+  const grid = $('calGrid');
+  grid.innerHTML = '';
+  dayNames.forEach(d => {
+    const h = document.createElement('div');
+    h.className = 'cal-day-header'; h.textContent = d; grid.appendChild(h);
+  });
+  const today = new Date(); today.setHours(0,0,0,0);
+  const firstDow = new Date(calYear, calMonth, 1).getDay();
+  const leadingBlanks = firstDow === 0 ? 6 : firstDow - 1;
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+  for (let b = 0; b < leadingBlanks; b++) {
+    const el = document.createElement('div'); el.className = 'cal-day empty'; grid.appendChild(el);
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const date = new Date(calYear, calMonth, d);
+    const el = document.createElement('div');
+    el.textContent = d; el.className = 'cal-day';
+    const isPast  = date < today;
+    const isToday = date.toDateString() === today.toDateString();
+    const avail   = !isPast && isDayAvailable(date);
+    const isSel   = selectedDate && selectedDate.year === calYear && selectedDate.month === calMonth && selectedDate.day === d;
+    if (isPast) el.classList.add('past');
+    else if (!avail) el.classList.add('unavail');
+    else el.classList.add('free');
+    if (isToday && avail) el.classList.add('today-ring');
+    if (isSel) el.classList.add('selected');
+    if (avail) el.addEventListener('click', () => selectDay(calYear, calMonth, d));
+    grid.appendChild(el);
+  }
+}
+
+function selectDay(y, m, d) {
+  selectedDate = { year:y, month:m, day:d }; selectedTime = null;
+  $('step2Next').disabled = true;
+  renderCalendar(); renderTimeSlots(y, m, d);
+  $('timeSection').classList.remove('hidden');
+  setTimeout(() => $('timeSection').scrollIntoView({ behavior:'smooth', block:'nearest' }), 100);
+}
+
+// Prüft ob ein neuer Slot (isoStr, newDur Minuten) mit einem bestehenden Termin kollidiert.
+// Kollision tritt auf wenn sich die Zeitfenster überlappen:
+//   neuerStart < vorhandenerEnd  UND  neuerEnd > vorhandenerStart
+// Parst einen lokalen ISO-String (ohne Zeitzonenangabe) zuverlaessig als Lokalzeit.
+// new Date("YYYY-MM-DDTHH:MM") wird von manchen Browsern als UTC interpretiert –
+// daher manuelles Parsen fuer konsistentes Verhalten.
+function parseLocalISO(isoStr) {
+  const s = isoStr.slice(0, 16); // "YYYY-MM-DDTHH:MM"
+  const [datePart, timePart] = s.split('T');
+  const [yr, mo, dy] = datePart.split('-').map(Number);
+  const [hr, mi] = timePart.split(':').map(Number);
+  return new Date(yr, mo - 1, dy, hr, mi).getTime();
+}
+
+function slotConflicts(isoStr, newDur) {
+  const newStart = parseLocalISO(isoStr);
+  const newEnd   = newStart + newDur * 60000;
+  return takenSlots.some(slot => {
+    const existing = typeof slot === 'string' ? slot : slot.datetime;
+    const existDur = typeof slot === 'object' ? (slot.duration || 30) : 30;
+    const exStart  = parseLocalISO(existing);
+    const exEnd    = exStart + existDur * 60000;
+    return newStart < exEnd && newEnd > exStart;
+  });
+}
+
+function renderTimeSlots(y, m, d) {
+  const date = new Date(y, m, d);
+  const dc = getDayConfig(date.getDay());
+  const dur = selectedApptType?.duration || 30;
+  const grid = $('timeGrid');
+  grid.innerHTML = ''; $('noTimesMsg').classList.add('hidden');
+  if (!dc) { $('noTimesMsg').classList.remove('hidden'); return; }
+
+  const [startH, startM] = dc.start.split(':').map(Number);
+  const [endH, endM] = dc.end.split(':').map(Number);
+  const startMin = startH * 60 + startM, endMin = endH * 60 + endM;
+  let breakStart = Infinity, breakEnd = -Infinity;
+  if (dc.breakStart && dc.breakEnd) {
+    const [bsh, bsm] = dc.breakStart.split(':').map(Number);
+    const [beh, bem] = dc.breakEnd.split(':').map(Number);
+    breakStart = bsh*60+bsm; breakEnd = beh*60+bem;
+  }
+  const now = new Date(); const slots = [];
+  for (let t = startMin; t + dur <= endMin; t += 30) {
+    if (t >= breakStart && t < breakEnd) continue;
+    const slotH = Math.floor(t/60), slotMin = t%60;
+    const timeStr = `${pad(slotH)}:${pad(slotMin)}`;
+    const isoStr  = `${y}-${pad(m+1)}-${pad(d)}T${timeStr}`;
+    const slotDate = new Date(y, m, d, slotH, slotMin);
+    if (slotDate <= now) continue;
+    const isTaken = slotConflicts(isoStr, dur);
+    slots.push({ timeStr, isoStr, isTaken });
+  }
+
+  $('timeSectionTitle').textContent = `Uhrzeit – ${date.toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long'})}`;
+  if (slots.length === 0) { $('noTimesMsg').classList.remove('hidden'); return; }
+
+  slots.forEach(sl => {
+    const btn = document.createElement('div');
+    btn.className = 'time-slot' + (sl.isTaken ? ' taken' : '');
+    btn.textContent = sl.timeStr + ' Uhr';
+    if (!sl.isTaken) {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.time-slot').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedTime = sl.timeStr;
+        $('step2Next').disabled = false;
+      });
+    }
+    grid.appendChild(btn);
+  });
+}
+
+$('step2Back').addEventListener('click', () => goStep(2));
+$('step2Next').addEventListener('click', () => {
+  if (!selectedDate || !selectedTime) return;
+  // URL-Prefill (Mitarbeiter) hat Vorrang vor bookingLink-Daten
+  if (isPersonalized) {
+    if (prefillData.vorname)  $('b_vorname').value  = prefillData.vorname;
+    if (prefillData.nachname) $('b_nachname').value = prefillData.nachname;
+    if (prefillData.email)    $('b_email').value    = prefillData.email;
+    if (prefillData.telefon)  $('b_telefon').value  = prefillData.telefon;
+    // Felder sperren
+    ['b_vorname','b_nachname','b_email','b_telefon'].forEach(id => {
+      const el = $(id);
+      if (el && el.value) { el.setAttribute('readonly','true'); el.style.opacity='0.7'; el.style.cursor='not-allowed'; }
+    });
+  } else {
+    if (bookingLink.contactVorname)  $('b_vorname').value  = bookingLink.contactVorname;
+    if (bookingLink.contactNachname) $('b_nachname').value = bookingLink.contactNachname;
+    if (bookingLink.contactTelefon)  $('b_telefon').value  = bookingLink.contactTelefon;
+    if (bookingLink.contactEmail)    $('b_email').value    = bookingLink.contactEmail;
+  }
+  goStep(4);
+});
+
+$('step3Back').addEventListener('click', () => goStep(3));
+$('step3Next').addEventListener('click', () => {
+  const v = $('b_vorname').value.trim(), n = $('b_nachname').value.trim(), t = $('b_telefon').value.trim();
+  if (!v || !n || !t) { $('formError').classList.remove('hidden'); return; }
+  $('formError').classList.add('hidden');
+  buildSummary(); goStep(5);
+});
+
+function buildSummary() {
+  const { year:y, month:m, day:d } = selectedDate;
+  $('summaryBox').innerHTML = `
+    <div class="summary-row"><span class="summary-key">Terminart</span><span class="summary-val" style="color:${selectedApptType.color}">${selectedApptType.name} · ${selectedApptType.duration} Min.</span></div>
+    <div class="summary-row"><span class="summary-key">Datum</span><span class="summary-val">${formatDateDE(y,m,d)}</span></div>
+    <div class="summary-row"><span class="summary-key">Uhrzeit</span><span class="summary-val">${selectedTime} Uhr</span></div>
+    <div class="summary-row"><span class="summary-key">Name</span><span class="summary-val">${esc($('b_vorname').value.trim())} ${esc($('b_nachname').value.trim())}</span></div>
+    <div class="summary-row"><span class="summary-key">Telefon</span><span class="summary-val">${esc($('b_telefon').value.trim())}</span></div>
+    ${$('b_email').value.trim() ? `<div class="summary-row"><span class="summary-key">E-Mail</span><span class="summary-val">${esc($('b_email').value.trim())}</span></div>` : ''}
+    ${$('b_thema').value.trim() ? `<div class="summary-row"><span class="summary-key">Thema</span><span class="summary-val">${esc($('b_thema').value.trim())}</span></div>` : ''}
+    ${$('b_notizen').value.trim() ? `<div class="summary-row"><span class="summary-key">Nachricht</span><span class="summary-val">${esc($('b_notizen').value.trim())}</span></div>` : ''}
+  `;
+}
+
+$('step4Back').addEventListener('click', () => goStep(4));
+$('submitBtn').addEventListener('click', async () => {
+  $('datenschutzError').classList.add('hidden');
+  if (!$('datenschutzCheck').checked) {
+    $('datenschutzError').classList.remove('hidden');
+    return;
+  }
+  $('submitBtn').disabled = true;
+  $('submitBtn').innerHTML = '<i class="ti ti-loader" style="display:inline-block;animation:spinInline .7s linear infinite;"></i> Wird gesendet…';
+  $('submitError').classList.add('hidden');
+
+  const { year:y, month:m, day:d } = selectedDate;
+  const iso = `${y}-${pad(m+1)}-${pad(d)}T${selectedTime}:00`;
+  const vorname  = $('b_vorname').value.trim();
+  const nachname = $('b_nachname').value.trim();
+  const telefon  = $('b_telefon').value.trim();
+  const email    = $('b_email').value.trim();
+  const ort      = $('b_ort').value.trim();
+  const thema    = $('b_thema').value.trim();
+  const notizen  = $('b_notizen').value.trim();
+
+  try {
+    await buchen({
+      art: 'mandant', linkId, datetime: iso.slice(0, 16),
+      apptType: selectedApptType.name, dauer: selectedApptType.duration,
+      vorname, nachname, telefon, email, ort, thema, notizen,
+    });
+
+    document.querySelectorAll('.step-content').forEach(el => el.classList.remove('active'));
+    $('stepSuccess').classList.remove('hidden');
+    $('stepSuccess').classList.add('active');
+    $('stepsBar').classList.add('hidden');
+
+  } catch(e) {
+    console.error(e);
+    $('submitError').textContent = e.message;
+    $('submitError').classList.remove('hidden');
+    $('submitBtn').disabled = false;
+    $('submitBtn').innerHTML = '<i class="ti ti-send"></i> Termin anfragen';
+  }
+});
+
+
+init();
+
+// ── Schritt 0: Adresse ──────────────────────────────────────────────────────
+(function() {
+  const addrInputs = ['addr_strasse', 'addr_plz', 'addr_ort'];
+  function checkAddr() {
+    const filled = addrInputs.every(id => $( id).value.trim().length > 0);
+    $('step0Next').disabled = !filled;
+  }
+  addrInputs.forEach(id => $( id).addEventListener('input', checkAddr));
+  $('step0Next').addEventListener('click', () => {
+    const strasse = $('addr_strasse').value.trim();
+    const plz     = $('addr_plz').value.trim();
+    const ort     = $('addr_ort').value.trim();
+    if (!strasse || !plz || !ort) { $('addrError').classList.remove('hidden'); return; }
+    $('addrError').classList.add('hidden');
+    // Adresse in b_ort (Firestore-Feld) übertragen
+    $('b_ort').value = `${strasse}, ${plz} ${ort}`;
+    goStep(2);
+  });
+})();
+
+</script>
+
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
