@@ -5,7 +5,7 @@
  *  - Terminerinnerung:   am Termintag ab 9:00 Uhr (Europe/Berlin)
  *
  * Läuft alle 30 Minuten über GitHub Actions
- * (.github/workflows/send-scheduled-emails.yml) – siehe dort.
+ * (.github/workflows/send-scheduled-emails.yml).
  *
  * Liest die Termine aus der Firestore-Collection "callSlots" (Felder
  * sendConfirmEmail / sendReminder, gesetzt von app.js beim Bestätigen
@@ -13,7 +13,12 @@
  * (gespiegelt von app.js -> syncEmailSettings()).
  */
 
-const admin = require('firebase-admin');
+// Termine sind als Ortszeit ohne Zeitzone gespeichert. GitHub rechnet in UTC –
+// ohne diese Zeile stehen in den Mails Uhrzeiten, die 1–2 Stunden zu spät sind.
+process.env.TZ = 'Europe/Berlin';
+
+const { initializeApp, cert } = require('firebase-admin/app');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const nodemailer = require('nodemailer');
 
 const TIMEZONE = 'Europe/Berlin';
@@ -31,8 +36,8 @@ const serviceAccount = JSON.parse(requireEnv('FIREBASE_SERVICE_ACCOUNT'));
 const GMAIL_USER = requireEnv('GMAIL_USER');
 const GMAIL_APP_PASSWORD = requireEnv('GMAIL_APP_PASSWORD');
 
-admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
-const db = admin.firestore();
+initializeApp({ credential: cert(serviceAccount) });
+const db = getFirestore();
 
 const transporter = nodemailer.createTransport({
   service: 'gmail',
@@ -63,6 +68,10 @@ function fillTemplate(tpl, vars) {
     out = out.split(`{${k}}`).join(v ?? '');
   }
   return out;
+}
+
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"]/g, ch => '&#' + ch.charCodeAt(0) + ';');
 }
 
 function generateICS(slot, organizerEmail) {
@@ -123,8 +132,8 @@ Bei Fragen stehe ich dir gerne zur Verfügung.
 
 {signatur}`,
     {
-      vorname: slot.vorname || '',
-      nachname: slot.nachname || '',
+      vorname: esc(slot.vorname),
+      nachname: esc(slot.nachname),
       datum,
       uhrzeit,
       signatur: settings.emailSig || '',
@@ -175,7 +184,8 @@ async function main() {
   const todayKey = berlinDateKey(now);
   const hour = berlinHour(now);
 
-  const slotsSnap = await db.collection('callSlots').get();
+  const slotsSnap = await db.collection('callSlots')
+    .where('datetime', '>=', berlinDateKey(now)).get();
   let sentConfirm = 0;
   let sentReminder = 0;
 
@@ -196,7 +206,7 @@ async function main() {
           await sendSlotMail({ slot, settings, type: 'confirm' });
           await docSnap.ref.update({
             confirmEmailSent: true,
-            confirmEmailSentAt: admin.firestore.FieldValue.serverTimestamp(),
+            confirmEmailSentAt: FieldValue.serverTimestamp(),
           });
           sentConfirm++;
           console.log(`Bestätigung gesendet an ${slot.email} (${slot.vorname || ''})`);
@@ -214,7 +224,7 @@ async function main() {
           await sendSlotMail({ slot, settings, type: 'reminder' });
           await docSnap.ref.update({
             reminderSent: true,
-            reminderSentAt: admin.firestore.FieldValue.serverTimestamp(),
+            reminderSentAt: FieldValue.serverTimestamp(),
           });
           sentReminder++;
           console.log(`Erinnerung gesendet an ${slot.email} (${slot.vorname || ''})`);
