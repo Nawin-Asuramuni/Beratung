@@ -367,315 +367,6 @@
     margin: 1.25rem 0 2rem;
   }
 
-  /* ── SERVICES ── */
-  .services { background: var(--cream); }
-
-  .services-grid {
-    overflow: hidden;
-    margin-top: 3rem;
-    padding-top: 3.5rem;
-    padding-bottom: 3.5rem;
-    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
-    mask-image: linear-gradient(to right, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
-  }
-
-  .services-track {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 1.5rem;
-    width: max-content;
-    animation: services-scroll 40s linear infinite;
-  }
-
-  .services-grid:hover .services-track,
-  .services-track:has(.service-card.flipped) {
-    animation-play-state: paused;
-  }
-
-  @keyframes services-scroll {
-    from { transform: translateX(0); }
-    to { transform: translateX(calc(-50% - 0.75rem)); }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .services-track {
-      animation: none;
-    }
-  }
-
-  .service-card {
-    background: transparent;
-    border-radius: 14px;
-    padding: 0;
-    border: none;
-    transition: transform 0.3s;
-    cursor: pointer;
-    perspective: 1200px;
-    -webkit-perspective: 1200px;
-    position: relative;
-    flex: 0 0 auto;
-    width: 340px;
-    scroll-snap-align: start;
-  }
-
-  .service-card::before {
-    content: "";
-    display: block;
-    width: 100%;
-    padding-top: 172%; /* Höhe vergrößert, damit die Rückseite ohne internes Scrollen passt */
-  }
-
-  .services-track .service-card:hover {
-    transform: translateY(-6px) scale(1.08);
-    z-index: 5;
-  }
-
-  .service-card-inner {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    transition: transform 0.7s cubic-bezier(.4,.15,.2,1);
-    transform-style: preserve-3d;
-    -webkit-transform-style: preserve-3d;
-  }
-
-  .service-card.flipped .service-card-inner {
-    transform: rotateY(180deg);
-    -webkit-transform: rotateY(180deg);
-  }
-
-  .service-card-front,
-  .service-card-back {
-    position: absolute;
-    inset: 0;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    background: #fff;
-    border-radius: 14px;
-    padding: 1.75rem;
-    border: 1px solid rgba(15,31,61,0.08);
-    box-shadow: 0 4px 16px rgba(15,31,61,0.04);
-    display: flex;
-    flex-direction: column;
-    transition: box-shadow 0.3s, border-color 0.3s;
-    transform: rotateY(0deg);
-    -webkit-transform: rotateY(0deg);
-  }
-
-  .service-card:hover .service-card-front,
-  .service-card:hover .service-card-back {
-    box-shadow: 0 20px 48px rgba(15,31,61,0.12);
-    border-color: var(--gold);
-  }
-
-  .service-card-back {
-    transform: rotateY(180deg);
-    -webkit-transform: rotateY(180deg);
-    overflow-y: auto;
-  }
-
-  .service-card-front.illustrated {
-    padding: 0;
-  }
-
-  .illustrated-clip {
-    position: absolute;
-    inset: 0;
-    border-radius: 14px;
-    overflow: hidden;
-  }
-
-  .cover-illustration {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .photo-bg {
-    display: none;
-  }
-
-  .photo-main {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .cover-overlay {
-    position: absolute;
-    left: 0; right: 0; bottom: 0;
-    padding: 1rem 1.1rem 0.9rem;
-    background: linear-gradient(to top, rgba(15,31,61,0.95) 0%, rgba(15,31,61,0.78) 55%, rgba(15,31,61,0) 100%);
-    display: flex;
-    flex-direction: column;
-  }
-
-  .service-card-front .cover-overlay h3 {
-    color: var(--gold-light);
-    margin-bottom: 0.3rem;
-    font-size: 0.95rem;
-  }
-
-  .cover-overlay .flip-hint {
-    color: #f0dfb0;
-    padding-top: 0;
-    margin-top: 0;
-  }
-
-  .flip-hint {
-    margin-top: auto;
-    padding-top: 0.75rem;
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--gold);
-    letter-spacing: 0.02em;
-  }
-
-  .service-card-back .flip-hint {
-    color: var(--slate);
-  }
-
-  .service-icon {
-    width: 56px; height: 56px;
-    background: linear-gradient(135deg, rgba(240,223,176,0.55), rgba(250,247,242,0.9));
-    border-radius: 13px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 1rem;
-    flex-shrink: 0;
-    padding: 6px;
-  }
-
-  .service-icon svg {
-    width: 100%;
-    height: 100%;
-  }
-
-  .service-card h3 {
-    font-size: 1.25rem;
-    font-weight: 700;
-    margin-bottom: 0.6rem;
-    color: var(--navy);
-  }
-
-  .service-card-back h3 {
-    font-size: 1.05rem;
-    margin-bottom: 0.6rem;
-  }
-
-  .service-card p {
-    font-size: 0.88rem;
-    color: var(--slate);
-    line-height: 1.5;
-  }
-
-  /* ── PRESENTATIONS ── */
-  .presentations { background: var(--navy); }
-
-  .presentations-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-    gap: 2rem;
-    margin-top: 3rem;
-  }
-
-  .presentation-card {
-    background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(201,168,76,0.25);
-    border-radius: 16px;
-    overflow: hidden;
-    transition: all 0.3s;
-  }
-
-  .presentation-card:hover {
-    border-color: var(--gold);
-    box-shadow: 0 16px 48px rgba(0,0,0,0.3);
-  }
-
-  .presentation-thumb {
-    height: 220px;
-    background: linear-gradient(135deg, rgba(201,168,76,0.1), rgba(58,123,213,0.1));
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 1rem;
-    position: relative;
-    border-bottom: 1px solid rgba(201,168,76,0.15);
-  }
-
-  .presentation-thumb .play-btn {
-    width: 64px; height: 64px;
-    background: var(--gold);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--navy);
-    font-size: 1.5rem;
-    cursor: pointer;
-    transition: all 0.2s;
-    border: none;
-  }
-
-  .presentation-thumb .play-btn:hover {
-    transform: scale(1.1);
-    box-shadow: 0 0 32px rgba(201,168,76,0.5);
-  }
-
-  .presentation-label {
-    font-size: 0.8rem;
-    color: rgba(255,255,255,0.5);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .presentation-info {
-    padding: 1.5rem;
-  }
-
-  .presentation-info h3 {
-    color: #fff;
-    font-size: 1.1rem;
-    margin-bottom: 0.5rem;
-  }
-
-  .presentation-info p {
-    color: rgba(255,255,255,0.5);
-    font-size: 0.88rem;
-    line-height: 1.6;
-  }
-
-  .presentation-card.drag-over {
-    border-color: var(--gold-light);
-    box-shadow: 0 0 0 3px rgba(201,168,76,0.4);
-    transform: scale(1.02);
-  }
-  .presentation-card.dragging {
-    opacity: 0.45;
-    cursor: grabbing;
-  }
-
-  .upload-hint {
-    display: inline-block;
-    margin-top: 0.75rem;
-    font-size: 0.78rem;
-    color: var(--gold);
-    border: 1px dashed rgba(201,168,76,0.4);
-    padding: 0.3rem 0.7rem;
-    border-radius: 4px;
-  }
-
-  /* ── CALCULATORS ── */
-  .calculators { background: #f0ede6; }
-
   /* ── CONTACT ── */
   .contact { background: var(--cream); }
 
@@ -1130,19 +821,6 @@
 
     .datetime-grid { flex-direction: column; }
 
-    .services-grid {
-      gap: 1rem;
-      padding-top: 4rem;
-      padding-bottom: 4rem;
-    }
-
-    .service-card {
-      width: 270px;
-    }
-
-    .service-card::before {
-      padding-top: 260%;
-    }
   }
 
   /* Mobile Nav */
@@ -1211,7 +889,8 @@
   }
 </style>
 <link rel="stylesheet" href="tailwind.css">
-<link rel="stylesheet" href="rechner.css?v=1">
+<link rel="stylesheet" href="rechner.css?v=2">
+<link rel="stylesheet" href="seite.css?v=3">
 </head>
 <body>
 
@@ -1255,7 +934,7 @@
 
   <div class="hero-content">
     <div class="hero-text">
-      <span class="hero-eyebrow">🏆 Persönliche Unternehmensberatung</span>
+      <p class="hero-zeile">Nawin Asuramuni, persönliche Unternehmensberatung</p>
       <h1 class="hero-title hero-title-swap">
         <span class="hero-title-variant hero-title-variant-a">
           Mehr als Zahlen.<br>
@@ -1269,7 +948,7 @@
         </span>
       </h1>
       <p class="hero-subtitle">
-        Ich helfe Ihnen, wirtschaftliche Vorteile zu erzielen, Kosten zu optimieren, staatliche Förderungen zu nutzen – und gezielt Vermögen aufzubauen. Für Privathaushalte und Unternehmen.
+        Ich helfe Ihnen, wirtschaftliche Vorteile zu erzielen, Kosten zu optimieren, staatliche Förderungen zu nutzen und gezielt Vermögen aufzubauen.
       </p>
       <div class="hero-actions">
         <a href="#kontakt" class="btn-primary" data-analyse="">
@@ -1278,43 +957,11 @@
         </a>
         <a href="#rechner" class="btn-outline">Rechner ausprobieren</a>
       </div>
-      <div class="hero-stats">
-        <div class="stat">
-          <div class="stat-number">100%</div>
-          <div class="stat-label">Unverbindlich</div>
-        </div>
-        <div class="stat">
-          <div class="stat-number">Individuell</div>
-          <div class="stat-label">Für Sie persönlich</div>
-        </div>
-        <div class="stat">
-          <div class="stat-number">Privat <span style="font-family: 'DM Sans', sans-serif;">&amp;</span> Firma</div>
-          <div class="stat-label">Für jeden Bedarf</div>
-        </div>
-      </div>
+      <ul class="hero-punkte"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Kostenlos und unverbindlich</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Auf Sie persönlich zugeschnitten</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Für Privat und Unternehmen</li></ul>
     </div>
-
-    <div class="hero-character">
-      <div class="hero-character-bg"></div>
-      <!-- Charakter.png muss im selben Verzeichnis wie index.html liegen -->
-      <img
-        src="Charakter.png"
-        alt="Ihr persönlicher Berater – illustriert im charakteristischen Zeichenstil"
-        onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-        id="characterImg"
-      />
-      <!-- Fallback if image doesn't load -->
-      <div id="charFallback" style="display:none; flex-direction:column; align-items:center; justify-content:center; width:280px; height:380px; background:rgba(201,168,76,0.08); border:2px dashed rgba(201,168,76,0.3); border-radius:20px; color:rgba(255,255,255,0.4); text-align:center; gap:1rem; font-size:0.85rem; padding:2rem;">
-        <div style="font-size:3rem;">🎨</div>
-        <div>Ihr Charakter-Illustration<br>wird hier angezeigt</div>
-      </div>
-    </div>
+    <div class="hero-figur"><img src="nawin.webp" width="513" height="1080" alt="Illustration von Nawin Asuramuni in Weste und weißem Hemd"></div>
   </div>
 
-  <div class="scroll-indicator">
-    <span>Mehr entdecken</span>
-    <svg viewBox="0 0 24 24" fill="none"><path d="M7 10l5 5 5-5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </div>
 </section>
 
 <!-- ══════════════════════════════════
@@ -1322,339 +969,47 @@
 ════════════════════════════════════ -->
 <section class="services" id="leistungen">
   <div class="section-inner">
-    <div class="reveal">
-      <div class="section-label">Was ich für Sie tue</div>
-      <h2 class="section-title">Meine Leistungen.<br>Ihr wirtschaftlicher Erfolg.</h2>
-      <div class="section-divider"></div>
-    </div>
-
-    <div class="services-grid">
-      <div class="services-track">
-      <div class="service-card reveal" style="transition-delay:0.1s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="kostenoptimierung.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="kostenoptimierung.jpg" alt="Kostenoptimierung">
-            </div>
-            <div class="cover-overlay">
-              <h3>Wirtschaftlicher Vorteil und Kostenoptimierung</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Wirtschaftlicher Vorteil und Kostenoptimierung</h3>
-            <p>Vieles ist teurer geworden, aber das Gehalt bleibt gleich – und am Ende des Monats bleibt oft weniger übrig, als noch vor ein paar Jahren. Ich schaue mir Ihre Einnahmen und Ausgaben im Detail an und erstelle daraus ein individuelles Finanzgutachten. Das Ergebnis: Bei den meisten Kunden lässt sich so ein wirtschaftlicher Vorteil von rund 10 % des jährlichen Nettoeinkommens aufzeigen – quasi wie ein 13. Gehalt, mit dem der Urlaub, ein Essen gehen oder einfach etwas mehr finanzieller Spielraum wieder drin ist.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" style="transition-delay:0.15s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="vermoegensaufbau.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="vermoegensaufbau.jpg" alt="Vermögensaufbau">
-            <div class="cover-overlay">
-              <h3>Strategischer Vermögensaufbau</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Strategischer Vermögensaufbau</h3>
-            <p>Aktien, ETFs, Fonds, alternative Anlagen – die Auswahl ist riesig, und genauso groß ist oft die Unsicherheit, wo man überhaupt anfangen soll und ob man dabei etwas falsch macht. Gleichzeitig gilt: Je länger man wartet, desto mehr Zeit und Zinseszins-Potenzial geht verloren. Deshalb entwickle ich mit Ihnen eine maßgeschneiderte Anlagestrategie, abgestimmt auf Ihre persönliche Risikobereitschaft, Ihren Zeithorizont und Ihre Ziele – damit Ihr Geld nicht nur liegt, sondern für Sie arbeitet und Sie Schritt für Schritt mehr finanzielle Freiheit gewinnen.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" style="transition-delay:0.2s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="villa.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="villa.jpg" alt="Immobilien">
-            <div class="cover-overlay">
-              <h3>Immobilien</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Immobilien</h3>
-            <p>Schließen Sie kurz die Augen: Wie fühlt sich Ihr Zuhause an, wenn alles genau richtig ist? Ruhig oder mitten im Leben, weitläufig oder kompakt, mit Ausblick oder mit Rückzugsort – ganz gleich, wie Ihr Bild aussieht: Ich begleite Sie von der ersten Idee bis zur Schlüsselübergabe. Gemeinsam sorgen wir dafür, dass Finanzierung, Förderungen und Wirtschaftlichkeit zu Ihrem Traum passen, nicht umgekehrt.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" style="transition-delay:0.25s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="rentenverdopplung.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="rentenverdopplung.jpg" alt="Rentenverdopplung">
-            <div class="cover-overlay">
-              <h3>Rentenverdopplung</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Rentenverdopplung</h3>
-            <p>Reicht meine Rente überhaupt zum Leben? Diese Frage beschäftigt heute fast jeden – die gesetzliche Rente allein wird für viele nicht ausreichen, um den gewohnten Lebensstandard zu halten. Deshalb schauen wir gemeinsam genau hin: Wo stehen Sie heute, welche Lücke droht wirklich zu entstehen, und welche Möglichkeiten passen zu Ihrer persönlichen Situation? Erst auf dieser Basis entwickeln wir eine Strategie, die Ihre Rente spürbar absichert und im besten Fall deutlich steigert.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" style="transition-delay:0.3s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="steuerkonzept.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="steuerkonzept.jpg" alt="Steuerkonzept">
-            </div>
-            <div class="cover-overlay">
-              <h3>Steuerkonzept</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Steuerkonzept</h3>
-            <p>Jedes Jahr das gleiche Gefühl: ein großer Teil des hart Erarbeiteten geht ans Finanzamt – und im Hinterkopf die Ahnung, dass es eigentlich auch anders ginge. Tatsächlich verschenken viele Jahr für Jahr bares Geld, einfach weil legale Gestaltungsmöglichkeiten ungenutzt bleiben. Deshalb schauen wir uns zunächst Ihre persönliche Situation, Ihre Wünsche und Ihre Ziele genau an – erst danach entwickle ich ein maßgeschneidertes Steuerkonzept, das wirklich zu Ihnen passt.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" style="transition-delay:0.35s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="bundestag.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="bundestag.jpg" alt="Staatliche Förderungen">
-            <div class="cover-overlay">
-              <h3>Staatliche Förderungen</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Staatliche Förderungen</h3>
-            <p>Viele lassen sich Geld entgehen, das ihnen eigentlich zusteht – oft ohne es zu wissen. Ein gutes Beispiel: eine steuerfreie Lohnerhöhung vom Arbeitgeber, die je nach persönlicher Situation sogar noch zusätzlich staatlich gefördert werden kann. Genau solche Zuschüsse gibt es an vielen Stellen – die Frage ist nur, welche zu Ihnen passen. Ich schaue mir Ihre persönliche Situation und Ihre Ziele an und zeige Ihnen gezielt, welche staatlichen Förderungen für Sie infrage kommen und wie Sie diese unkompliziert nutzen.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" style="transition-delay:0.4s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="unternehmensaufbau.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="unternehmensaufbau.jpg" alt="Unternehmensaufbau">
-            </div>
-            <div class="cover-overlay">
-              <h3>Unternehmensaufbau</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Unternehmensaufbau</h3>
-            <p>Ein eigenes Unternehmen aufzubauen ist einer der größten Schritte, die man wagen kann – und gleichzeitig stellen sich von Anfang an viele Fragen: Welche Unternehmensform passt wirklich zu meiner Idee? Worauf muss ich achten, damit ich später nicht draufzahle? Ich schaue mir gemeinsam mit Ihnen Ihre Situation an, finde die für Sie sinnvollste Struktur und begleite Sie danach weiter – hin zu einem System, das Ihnen echtes Wachstum und Skalierung ermöglicht, statt Sie im Tagesgeschäft festzuhalten.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" style="transition-delay:0.45s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="unternehmensberatung.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="unternehmensberatung.jpg" alt="Unternehmensberatung">
-            <div class="cover-overlay">
-              <h3>Unternehmensberatung</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Unternehmensberatung</h3>
-            <p>Viele Verträge und Strukturen laufen seit Jahren einfach mit – ohne dass jemand nochmal genau hinschaut, ob sie noch zu Ihrem Unternehmen passen. Genau hier setze ich an: Ich prüfe Ihre bestehenden Verträge, decke Optimierungspotenzial auf und bringe gemeinsam mit Ihnen ein Steuerkonzept auf den Weg, das zu Ihrer aktuellen Unternehmenssituation passt – damit Ihr Unternehmen nicht nur läuft, sondern wirtschaftlich gesund wächst.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" aria-hidden="true" tabindex="-1" style="transition-delay:0.1s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="kostenoptimierung.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="kostenoptimierung.jpg" alt="Kostenoptimierung">
-            </div>
-            <div class="cover-overlay">
-              <h3>Wirtschaftlicher Vorteil und Kostenoptimierung</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Wirtschaftlicher Vorteil und Kostenoptimierung</h3>
-            <p>Vieles ist teurer geworden, aber das Gehalt bleibt gleich – und am Ende des Monats bleibt oft weniger übrig, als noch vor ein paar Jahren. Ich schaue mir Ihre Einnahmen und Ausgaben im Detail an und erstelle daraus ein individuelles Finanzgutachten. Das Ergebnis: Bei den meisten Kunden lässt sich so ein wirtschaftlicher Vorteil von rund 10 % des jährlichen Nettoeinkommens aufzeigen – quasi wie ein 13. Gehalt, mit dem der Urlaub, ein Essen gehen oder einfach etwas mehr finanzieller Spielraum wieder drin ist.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" aria-hidden="true" tabindex="-1" style="transition-delay:0.15s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="vermoegensaufbau.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="vermoegensaufbau.jpg" alt="Vermögensaufbau">
-            <div class="cover-overlay">
-              <h3>Strategischer Vermögensaufbau</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Strategischer Vermögensaufbau</h3>
-            <p>Aktien, ETFs, Fonds, alternative Anlagen – die Auswahl ist riesig, und genauso groß ist oft die Unsicherheit, wo man überhaupt anfangen soll und ob man dabei etwas falsch macht. Gleichzeitig gilt: Je länger man wartet, desto mehr Zeit und Zinseszins-Potenzial geht verloren. Deshalb entwickle ich mit Ihnen eine maßgeschneiderte Anlagestrategie, abgestimmt auf Ihre persönliche Risikobereitschaft, Ihren Zeithorizont und Ihre Ziele – damit Ihr Geld nicht nur liegt, sondern für Sie arbeitet und Sie Schritt für Schritt mehr finanzielle Freiheit gewinnen.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" aria-hidden="true" tabindex="-1" style="transition-delay:0.2s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="villa.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="villa.jpg" alt="Immobilien">
-            <div class="cover-overlay">
-              <h3>Immobilien</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Immobilien</h3>
-            <p>Schließen Sie kurz die Augen: Wie fühlt sich Ihr Zuhause an, wenn alles genau richtig ist? Ruhig oder mitten im Leben, weitläufig oder kompakt, mit Ausblick oder mit Rückzugsort – ganz gleich, wie Ihr Bild aussieht: Ich begleite Sie von der ersten Idee bis zur Schlüsselübergabe. Gemeinsam sorgen wir dafür, dass Finanzierung, Förderungen und Wirtschaftlichkeit zu Ihrem Traum passen, nicht umgekehrt.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" aria-hidden="true" tabindex="-1" style="transition-delay:0.25s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="rentenverdopplung.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="rentenverdopplung.jpg" alt="Rentenverdopplung">
-            <div class="cover-overlay">
-              <h3>Rentenverdopplung</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Rentenverdopplung</h3>
-            <p>Reicht meine Rente überhaupt zum Leben? Diese Frage beschäftigt heute fast jeden – die gesetzliche Rente allein wird für viele nicht ausreichen, um den gewohnten Lebensstandard zu halten. Deshalb schauen wir gemeinsam genau hin: Wo stehen Sie heute, welche Lücke droht wirklich zu entstehen, und welche Möglichkeiten passen zu Ihrer persönlichen Situation? Erst auf dieser Basis entwickeln wir eine Strategie, die Ihre Rente spürbar absichert und im besten Fall deutlich steigert.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" aria-hidden="true" tabindex="-1" style="transition-delay:0.3s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="steuerkonzept.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="steuerkonzept.jpg" alt="Steuerkonzept">
-            </div>
-            <div class="cover-overlay">
-              <h3>Steuerkonzept</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Steuerkonzept</h3>
-            <p>Jedes Jahr das gleiche Gefühl: ein großer Teil des hart Erarbeiteten geht ans Finanzamt – und im Hinterkopf die Ahnung, dass es eigentlich auch anders ginge. Tatsächlich verschenken viele Jahr für Jahr bares Geld, einfach weil legale Gestaltungsmöglichkeiten ungenutzt bleiben. Deshalb schauen wir uns zunächst Ihre persönliche Situation, Ihre Wünsche und Ihre Ziele genau an – erst danach entwickle ich ein maßgeschneidertes Steuerkonzept, das wirklich zu Ihnen passt.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" aria-hidden="true" tabindex="-1" style="transition-delay:0.35s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="bundestag.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="bundestag.jpg" alt="Staatliche Förderungen">
-            <div class="cover-overlay">
-              <h3>Staatliche Förderungen</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Staatliche Förderungen</h3>
-            <p>Viele lassen sich Geld entgehen, das ihnen eigentlich zusteht – oft ohne es zu wissen. Ein gutes Beispiel: eine steuerfreie Lohnerhöhung vom Arbeitgeber, die je nach persönlicher Situation sogar noch zusätzlich staatlich gefördert werden kann. Genau solche Zuschüsse gibt es an vielen Stellen – die Frage ist nur, welche zu Ihnen passen. Ich schaue mir Ihre persönliche Situation und Ihre Ziele an und zeige Ihnen gezielt, welche staatlichen Förderungen für Sie infrage kommen und wie Sie diese unkompliziert nutzen.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" aria-hidden="true" tabindex="-1" style="transition-delay:0.4s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="unternehmensaufbau.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="unternehmensaufbau.jpg" alt="Unternehmensaufbau">
-            </div>
-            <div class="cover-overlay">
-              <h3>Unternehmensaufbau</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Unternehmensaufbau</h3>
-            <p>Ein eigenes Unternehmen aufzubauen ist einer der größten Schritte, die man wagen kann – und gleichzeitig stellen sich von Anfang an viele Fragen: Welche Unternehmensform passt wirklich zu meiner Idee? Worauf muss ich achten, damit ich später nicht draufzahle? Ich schaue mir gemeinsam mit Ihnen Ihre Situation an, finde die für Sie sinnvollste Struktur und begleite Sie danach weiter – hin zu einem System, das Ihnen echtes Wachstum und Skalierung ermöglicht, statt Sie im Tagesgeschäft festzuhalten.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      <div class="service-card reveal" aria-hidden="true" tabindex="-1" style="transition-delay:0.45s" onclick="flipServiceCard(this)">
-        <div class="service-card-inner">
-          <div class="service-card-front illustrated">
-            <div class="illustrated-clip">
-              <img class="photo-bg" src="unternehmensberatung.jpg" alt="" aria-hidden="true">
-              <img class="photo-main" src="unternehmensberatung.jpg" alt="Unternehmensberatung">
-            <div class="cover-overlay">
-              <h3>Unternehmensberatung</h3>
-              <span class="flip-hint">Mehr erfahren →</span>
-            </div>
-            </div>
-          </div>
-          <div class="service-card-back">
-            <h3>Unternehmensberatung</h3>
-            <p>Viele Verträge und Strukturen laufen seit Jahren einfach mit – ohne dass jemand nochmal genau hinschaut, ob sie noch zu Ihrem Unternehmen passen. Genau hier setze ich an: Ich prüfe Ihre bestehenden Verträge, decke Optimierungspotenzial auf und bringe gemeinsam mit Ihnen ein Steuerkonzept auf den Weg, das zu Ihrer aktuellen Unternehmenssituation passt – damit Ihr Unternehmen nicht nur läuft, sondern wirtschaftlich gesund wächst.</p>
-            <span class="flip-hint">← Zurück</span>
-          </div>
-        </div>
-      </div>
-      </div>
+    <h2 class="section-title">Meine Leistungen.<br>Ihr wirtschaftlicher Erfolg.</h2>
+    <div class="lst">
+      <button type="button" data-thema="Kostenoptimierung"><span class="foto"><img src="kostenoptimierung.jpg" alt="" loading="lazy" width="1100" height="733"></span><b>Kosten senken</b><span class="kurz">Einnahmen und Ausgaben genau ansehen und finden, wo Geld übrig bleibt.</span><span class="mehr">Mehr erfahren</span><template><h2>Wirtschaftlicher Vorteil und Kostenoptimierung</h2><p>Vieles ist teurer geworden, aber das Gehalt bleibt gleich – und am Ende des Monats bleibt oft weniger übrig, als noch vor ein paar Jahren. Ich schaue mir Ihre Einnahmen und Ausgaben im Detail an und erstelle daraus ein individuelles Finanzgutachten. Das Ergebnis: Bei den meisten Kunden lässt sich so ein wirtschaftlicher Vorteil von rund 10 % des jährlichen Nettoeinkommens aufzeigen – quasi wie ein 13. Gehalt, mit dem der Urlaub, ein Essen gehen oder einfach etwas mehr finanzieller Spielraum wieder drin ist.</p></template></button>
+      <button type="button" data-thema="Strategischer Vermögensaufbau"><span class="foto"><img src="vermoegensaufbau.jpg" alt="" loading="lazy" width="1100" height="733"></span><b>Strategischer Vermögensaufbau</b><span class="kurz">Eine Anlagestrategie, die zu Ihren Zielen und Ihrer Risikobereitschaft passt.</span><span class="mehr">Mehr erfahren</span><template><h2>Strategischer Vermögensaufbau</h2><p>Aktien, ETFs, Fonds, alternative Anlagen – die Auswahl ist riesig, und genauso groß ist oft die Unsicherheit, wo man überhaupt anfangen soll und ob man dabei etwas falsch macht. Gleichzeitig gilt: Je länger man wartet, desto mehr Zeit und Zinseszins-Potenzial geht verloren. Deshalb entwickle ich mit Ihnen eine maßgeschneiderte Anlagestrategie, abgestimmt auf Ihre persönliche Risikobereitschaft, Ihren Zeithorizont und Ihre Ziele – damit Ihr Geld nicht nur liegt, sondern für Sie arbeitet und Sie Schritt für Schritt mehr finanzielle Freiheit gewinnen.</p></template></button>
+      <button type="button" data-thema="Immobilien"><span class="foto"><img src="villa.jpg" alt="" loading="lazy" width="1100" height="733"></span><b>Immobilien</b><span class="kurz">Begleitung von der ersten Idee bis zur Schlüsselübergabe.</span><span class="mehr">Mehr erfahren</span><template><h2>Immobilien</h2><p>Schließen Sie kurz die Augen: Wie fühlt sich Ihr Zuhause an, wenn alles genau richtig ist? Ruhig oder mitten im Leben, weitläufig oder kompakt, mit Ausblick oder mit Rückzugsort – ganz gleich, wie Ihr Bild aussieht: Ich begleite Sie von der ersten Idee bis zur Schlüsselübergabe. Gemeinsam sorgen wir dafür, dass Finanzierung, Förderungen und Wirtschaftlichkeit zu Ihrem Traum passen, nicht umgekehrt.</p></template></button>
+      <button type="button" data-thema="Altersvorsorge"><span class="foto"><img src="rentenverdopplung.jpg" alt="" loading="lazy" width="1100" height="733"></span><b>Rentenverdopplung</b><span class="kurz">Wissen, welche Lücke droht, und sie rechtzeitig schließen.</span><span class="mehr">Mehr erfahren</span><template><h2>Rentenverdopplung</h2><p>Reicht meine Rente überhaupt zum Leben? Diese Frage beschäftigt heute fast jeden – die gesetzliche Rente allein wird für viele nicht ausreichen, um den gewohnten Lebensstandard zu halten. Deshalb schauen wir gemeinsam genau hin: Wo stehen Sie heute, welche Lücke droht wirklich zu entstehen, und welche Möglichkeiten passen zu Ihrer persönlichen Situation? Erst auf dieser Basis entwickeln wir eine Strategie, die Ihre Rente spürbar absichert und im besten Fall deutlich steigert.</p></template></button>
+      <button type="button" data-thema="Steuerkonzept"><span class="foto"><img src="steuerkonzept.jpg" alt="" loading="lazy" width="1100" height="733"></span><b>Steuerkonzept</b><span class="kurz">Legale Gestaltungsmöglichkeiten nutzen statt Geld zu verschenken.</span><span class="mehr">Mehr erfahren</span><template><h2>Steuerkonzept</h2><p>Jedes Jahr das gleiche Gefühl: ein großer Teil des hart Erarbeiteten geht ans Finanzamt – und im Hinterkopf die Ahnung, dass es eigentlich auch anders ginge. Tatsächlich verschenken viele Jahr für Jahr bares Geld, einfach weil legale Gestaltungsmöglichkeiten ungenutzt bleiben. Deshalb schauen wir uns zunächst Ihre persönliche Situation, Ihre Wünsche und Ihre Ziele genau an – erst danach entwickle ich ein maßgeschneidertes Steuerkonzept, das wirklich zu Ihnen passt.</p></template></button>
+      <button type="button" data-thema="Staatliche Förderungen"><span class="foto"><img src="bundestag.jpg" alt="" loading="lazy" width="1100" height="733"></span><b>Staatliche Förderungen</b><span class="kurz">Zuschüsse finden, die Ihnen zustehen und zu Ihnen passen.</span><span class="mehr">Mehr erfahren</span><template><h2>Staatliche Förderungen</h2><p>Viele lassen sich Geld entgehen, das ihnen eigentlich zusteht – oft ohne es zu wissen. Ein gutes Beispiel: eine steuerfreie Lohnerhöhung vom Arbeitgeber, die je nach persönlicher Situation sogar noch zusätzlich staatlich gefördert werden kann. Genau solche Zuschüsse gibt es an vielen Stellen – die Frage ist nur, welche zu Ihnen passen. Ich schaue mir Ihre persönliche Situation und Ihre Ziele an und zeige Ihnen gezielt, welche staatlichen Förderungen für Sie infrage kommen und wie Sie diese unkompliziert nutzen.</p></template></button>
+      <button type="button" data-thema="Unternehmensberatung Firma"><span class="foto"><img src="unternehmensaufbau.jpg" alt="" loading="lazy" width="1100" height="733"></span><b>Unternehmensaufbau</b><span class="kurz">Die richtige Struktur für Ihre Idee, von Anfang an.</span><span class="mehr">Mehr erfahren</span><template><h2>Unternehmensaufbau</h2><p>Ein eigenes Unternehmen aufzubauen ist einer der größten Schritte, die man wagen kann – und gleichzeitig stellen sich von Anfang an viele Fragen: Welche Unternehmensform passt wirklich zu meiner Idee? Worauf muss ich achten, damit ich später nicht draufzahle? Ich schaue mir gemeinsam mit Ihnen Ihre Situation an, finde die für Sie sinnvollste Struktur und begleite Sie danach weiter – hin zu einem System, das Ihnen echtes Wachstum und Skalierung ermöglicht, statt Sie im Tagesgeschäft festzuhalten.</p></template></button>
+      <button type="button" data-thema="Unternehmensberatung Firma"><span class="foto"><img src="unternehmensberatung.jpg" alt="" loading="lazy" width="1100" height="733"></span><b>Unternehmensberatung</b><span class="kurz">Verträge und Strukturen prüfen, die seit Jahren einfach mitlaufen.</span><span class="mehr">Mehr erfahren</span><template><h2>Unternehmensberatung</h2><p>Viele Verträge und Strukturen laufen seit Jahren einfach mit – ohne dass jemand nochmal genau hinschaut, ob sie noch zu Ihrem Unternehmen passen. Genau hier setze ich an: Ich prüfe Ihre bestehenden Verträge, decke Optimierungspotenzial auf und bringe gemeinsam mit Ihnen ein Steuerkonzept auf den Weg, das zu Ihrer aktuellen Unternehmenssituation passt – damit Ihr Unternehmen nicht nur läuft, sondern wirtschaftlich gesund wächst.</p></template></button>
     </div>
   </div>
 </section>
+<dialog class="lf" id="leistung-fenster" aria-label="Leistung"></dialog>
+<script>
+// Leistung im Fenster zeigen, von dort direkt zur Anfrage
+(function() {
+  const d = document.getElementById('leistung-fenster');
+  document.querySelector('.lst').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const bild = b.querySelector('img').cloneNode(), text = document.createElement('div'), zu = document.createElement('button'), los = document.createElement('button');
+    text.append(b.querySelector('template').content.cloneNode(true));
+    zu.type = los.type = 'button'; zu.className = 'af-zu'; zu.textContent = '✕'; zu.setAttribute('aria-label', 'Fenster schließen'); zu.onclick = () => d.close();
+    los.className = 'af-haupt'; los.textContent = 'Kostenlos besprechen'; los.onclick = () => { d.close(); window.analyseOeffnen?.(b.dataset.thema); };
+    text.append(los); d.replaceChildren(bild, text, zu); d.showModal(); d.scrollTop = 0; document.documentElement.style.overflow = 'hidden';
+  });
+  d.addEventListener('close', () => { if (!document.querySelector('dialog[open]')) document.documentElement.style.overflow = ''; });
+  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+})();
+</script>
 
 <!-- ══════════════════════════════════
      PRÄSENTATIONEN
 ════════════════════════════════════ -->
 <section class="presentations" id="praesentation">
   <div class="section-inner">
-    <div class="reveal">
-      <div class="section-label" style="color:var(--gold-light)">Einblicke <span style="font-family: 'DM Sans', sans-serif;">&amp;</span> Erklärungen</div>
-      <h2 class="section-title light">Meine Präsentationen</h2>
-      <div class="section-divider"></div>
-      <p style="color:rgba(255,255,255,0.55); font-size:0.95rem; max-width:520px; line-height:1.7;">
-        In diesen Präsentationen erkläre ich Ihnen meine Themen persönlich und anschaulich – in meinem charakteristischen Illustrationsstil.
-      </p>
-    </div>
-
-    <div class="presentations-grid" id="presentations-drag-grid">
-      <!-- Karten werden dynamisch per JS aus localStorage gerendert -->
+    <h2 class="section-title light">Lernen Sie mich kennen</h2>
+    <p class="section-einl">Zwei kurze Präsentationen, erzählt und gezeichnet: wer ich bin und wie ich arbeite.</p>
+    <div class="pr">
+      <button type="button" onclick="showPresentationOverlay('./Meine_Story.html')"><span class="bild"><img src="medien/06697f34d484.webp" alt="" loading="lazy" width="1377" height="768"><span class="play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></span></span><span class="txt"><b>Meine Story</b><span>Wie mein Weg in die Beratung aussah und warum die Zufriedenheit meiner Mandanten an erster Stelle steht.</span></span></button>
+      <button type="button" onclick="showPresentationOverlay('./FPG.html')"><span class="bild figur"><span class="clip"><img src="nawin.webp" alt="" loading="lazy" width="513" height="1080"></span><span class="play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></span></span><span class="txt"><b>Finanzielle Freiheit erleben</b><span>Was mich antreibt, wie ich arbeite und warum der richtige Partner entscheidend ist.</span></span></button>
     </div>
   </div>
 </section>
@@ -1667,6 +1022,7 @@
     <div class="reveal">
       <div class="section-label">Rechner</div>
       <h2 class="section-title">Rechnen Sie selbst.</h2>
+      <p class="section-einl" style="margin-bottom:2.25rem">Fünf Rechner für die Fragen, die am häufigsten kommen.</p>
       <div class="section-divider"></div>
     </div>
 
@@ -1682,9 +1038,9 @@
   <div class="section-inner">
     <div class="reveal">
       <div class="section-label">Jetzt handeln</div>
-      <h2 class="section-title">Ihr persönlicher Termin.<br>Direkt <span style="font-family: 'DM Sans', sans-serif;">&amp;</span> unkompliziert.</h2>
+      <h2 class="section-title">Ihr persönlicher Termin</h2>
       <div class="section-divider"></div>
-      <p style="color:var(--slate);max-width:560px;line-height:1.7;margin-bottom:0">
+      <p class="section-einl">
         Wählen Sie Thema und Wunschtermin. Angezeigt werden nur Zeiten, die wirklich frei sind.
       </p>
     </div>
@@ -1700,62 +1056,18 @@
      FOOTER
 ════════════════════════════════════ -->
 <footer>
-  <div class="footer-inner">
-    <div class="footer-top">
-      <div class="footer-brand">
-        <div class="nav-logo">Nawin Asuramuni</div>
-        <p>Ihr Ansprechpartner für alle Finanz-, Vorsorge- und Vermögensfragen – egal ob Privatperson oder Unternehmen.</p>
-      </div>
-      <div class="footer-links">
-        <h4>Navigation</h4>
-        <ul>
-          <li><a href="#leistungen">Leistungen</a></li>
-          <li><a href="#praesentation">Präsentationen</a></li>
-          <li><a href="#rechner">Rechner</a></li>
-          <li><a href="#kontakt">Kontakt</a></li>
-        </ul>
-      </div>
-      <div class="footer-links">
-        <h4>Rechtliches</h4>
-        <ul>
-          <li><a href="#" onclick="openLegalOverlay('impressum'); return false;">Impressum</a></li>
-          <li><a href="#" onclick="openLegalOverlay('datenschutz'); return false;">Datenschutz</a></li>
-        </ul>
-      </div>
+  <div class="fu">
+    <div class="fu-oben">
+      <div><div class="nav-logo">Nawin Asuramuni</div><p>Ihr Ansprechpartner für Finanzen, Vorsorge und Vermögen, privat und im Unternehmen.</p></div>
+      <div><h2>Kontakt</h2><ul><li><a class="phone-text" href="tel:+4915202333694">+49 1520 2333694</a></li><li><a href="mailto:nawin.telis@gmail.com">nawin.telis@gmail.com</a></li><li><a href="#kontakt">Termin anfragen</a></li></ul></div>
+      <div><h2>Rechtliches</h2><ul><li><a href="impressum.html">Impressum</a></li><li><a href="datenschutz.html">Datenschutz</a></li></ul></div>
     </div>
-    <div class="footer-bottom">
-      <span>© <span id="secret-year" style="cursor:default;user-select:none;">2026</span> Nawin Asuramuni – Alle Rechte vorbehalten</span>
-      <span class="phone-text">Tel: +49 152 0233 3694</span>
-    </div>
+    <div class="fu-unten">© <span id="secret-year" style="cursor:default;user-select:none;">2026</span> Nawin Asuramuni</div>
   </div>
 </footer>
 
 <!-- ══════════════════════════════════
      IMPRESSUM MODAL
-════════════════════════════════════ -->
-<div class="modal-overlay" id="impressum-modal">
-  <!-- Schmale Leiste mit ✕ – scrollt nicht mit -->
-  <div class="modal-topbar">
-    <button class="modal-close" onclick="closeLegalModal()" title="Schließen">✕</button>
-  </div>
-  <!-- Scrollender Bereich -->
-  <div class="modal-box">
-    <h2 id="legal-modal-title">Impressum</h2>
-    <div id="legal-modal-body" class="impressum-placeholder">
-      <p style="font-size:1.5rem;margin-bottom:0.5rem">📄</p>
-      <p><strong>Platzhalter – noch nicht hochgeladen.</strong></p>
-    </div>
-  </div>
-</div>
-
-<!-- ══════════════════════════════════
-     ADMIN PANEL (Urlaubs-Banner etc.)
-     Passwortgeschützt
-════════════════════════════════════ -->
-<!-- Admin-Panel wurde in den Lead Tracker (Einstellungen) verschoben -->
-
-<!-- ══════════════════════════════════
-     JAVASCRIPT
 ════════════════════════════════════ -->
 <script>
 // ── State ──
@@ -1783,15 +1095,6 @@ document.addEventListener('click', (e) => {
 });
 
 // ── SCROLL REVEAL ──
-// ── LEISTUNGEN-KARTEN FLIPPEN + AUTO-SCROLL PAUSIEREN ──
-function flipServiceCard(cardEl) {
-  cardEl.classList.toggle('flipped');
-  const track = cardEl.closest('.services-track');
-  if (!track) return;
-  const anyFlipped = track.querySelector('.service-card.flipped');
-  track.style.animationPlayState = anyFlipped ? 'paused' : 'running';
-}
-
 const revealEls = document.querySelectorAll('.reveal');
 const observer = new IntersectionObserver((entries) => {
   entries.forEach(e => {
@@ -1802,100 +1105,6 @@ const observer = new IntersectionObserver((entries) => {
   });
 }, { threshold: 0.1 });
 revealEls.forEach(el => observer.observe(el));
-
-// ── IMPRESSUM / DATENSCHUTZ OVERLAY ──
-function openLegalOverlay(key) {
-  const old = document.getElementById('legal-overlay');
-  if (old) old.remove();
-
-  const BASE = new URL('.', location.href).href;
-
-  if (!document.getElementById('legal-overlay-style')) {
-    const st = document.createElement('style');
-    st.id = 'legal-overlay-style';
-    st.textContent = `
-      @keyframes slideInRight{from{transform:translateX(100%)}to{transform:translateX(0)}}
-      .legal-tab {
-        flex:1; padding:0.65rem 0; font-family:'Playfair Display',serif; font-size:0.9rem;
-        font-weight:600; border:none; cursor:pointer; transition:all .2s;
-        border-bottom:3px solid transparent; background:transparent; color:#6b7a99;
-      }
-      .legal-tab.active { color:#0f1f3d; border-bottom-color:#c9a84c; }
-      .legal-tab:hover:not(.active) { color:#0f1f3d; }
-    `;
-    document.head.appendChild(st);
-  }
-
-  const overlay = document.createElement('div');
-  overlay.id = 'legal-overlay';
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;';
-
-  const panel = document.createElement('div');
-  panel.style.cssText = 'position:relative;display:flex;flex-direction:column;background:#fff;width:100vw;height:100vh;box-shadow:none;animation:slideInRight 0.3s ease;';
-
-  // Top bar
-  const topbar = document.createElement('div');
-  topbar.style.cssText = 'display:flex;align-items:center;padding:0.75rem 1.5rem 0;gap:0.75rem;border-bottom:1px solid #e8eaf0;flex-shrink:0;background:#fff;';
-
-  const closeBtn = document.createElement('button');
-  closeBtn.innerHTML = '&#x2715;';
-  closeBtn.title = 'Schliessen';
-  closeBtn.style.cssText = 'width:36px;height:36px;border-radius:50%;background:rgba(15,31,61,0.08);border:1.5px solid rgba(15,31,61,0.15);color:#0f1f3d;font-size:16px;font-weight:700;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:background .18s;';
-  closeBtn.onmouseover = function() { this.style.background='rgba(15,31,61,0.15)'; };
-  closeBtn.onmouseout  = function() { this.style.background='rgba(15,31,61,0.08)'; };
-  closeBtn.onclick = function() { overlay.remove(); document.body.style.overflow=''; };
-
-  const tabs = document.createElement('div');
-  tabs.style.cssText = 'display:flex;flex:1;';
-
-  const tabImp = document.createElement('button');
-  tabImp.className = 'legal-tab' + (key === 'impressum' ? ' active' : '');
-  tabImp.textContent = 'Impressum';
-
-  const tabDat = document.createElement('button');
-  tabDat.className = 'legal-tab' + (key === 'datenschutz' ? ' active' : '');
-  tabDat.textContent = 'Datenschutz';
-
-  function switchTab(newKey) {
-    document.getElementById('legal-iframe').src = BASE + newKey + '.html';
-    tabImp.className = 'legal-tab' + (newKey === 'impressum'   ? ' active' : '');
-    tabDat.className = 'legal-tab' + (newKey === 'datenschutz' ? ' active' : '');
-  }
-  tabImp.onclick = function() { switchTab('impressum'); };
-  tabDat.onclick = function() { switchTab('datenschutz'); };
-
-  tabs.appendChild(tabImp);
-  tabs.appendChild(tabDat);
-  topbar.appendChild(tabs);
-  topbar.appendChild(closeBtn);
-
-  const iframe = document.createElement('iframe');
-  iframe.id = 'legal-iframe';
-  iframe.src = BASE + key + '.html';
-  iframe.style.cssText = 'flex:1;width:100%;border:none;display:block;';
-  iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
-
-  panel.appendChild(topbar);
-  panel.appendChild(iframe);
-  overlay.appendChild(panel);
-
-  // fullscreen – kein click-outside nötig
-
-  document.body.appendChild(overlay);
-  document.body.style.overflow = 'hidden';
-}
-function closeLegalModal() {
-  const overlay = document.getElementById('legal-overlay');
-  if (overlay) { overlay.remove(); document.body.style.overflow=''; }
-  document.getElementById('impressum-modal').classList.remove('open');
-  document.body.style.overflow = '';
-}
-document.getElementById('impressum-modal').addEventListener('click', function(e) {
-  if (e.target === this) closeLegalModal();
-});
-// Legacy aliases
-function openImpressum(e) { if(e)e.preventDefault(); openLegalOverlay('impressum'); }
-function closeImpressum() { closeLegalModal(); }
 
 // ── ADMIN EINSTELLUNGEN – werden vom Lead Tracker (Einstellungen) gespeichert ──
 // Beim Laden der Seite werden gespeicherte Werte aus localStorage angewendet.
@@ -1911,7 +1120,7 @@ function closeImpressum() { closeLegalModal(); }
 
     // Telefon im Footer aktualisieren
     if (stored.phone) {
-      document.querySelector('.phone-text').textContent = `Tel: ${stored.phone}`;
+      const tel = document.querySelector('.phone-text'); tel.textContent = stored.phone; tel.href = 'tel:' + stored.phone.replace(/[^+\d]/g, '');
     }
 
     // Urlaubs-Banner anwenden
@@ -1925,87 +1134,6 @@ function closeImpressum() { closeLegalModal(); }
     }
   } catch(e) {}
 })();
-
-// ── PRÄSENTATIONEN: feste Karten aus GitHub ──
-(function renderPresentationCards() {
-  const grid = document.getElementById('presentations-drag-grid');
-  if (!grid) return;
-
-  const presentations = [
-    {
-      id: 'story',
-      srcUrl: './Meine_Story.html',
-      title: 'Meine Story',
-      description: 'Wer ich bin, wie mein Weg in die Beratung aussah und warum die Zufriedenheit unserer Mandanten für mich an oberster Stelle steht.'
-    },
-    {
-      id: 'fpg',
-      srcUrl: './FPG.html',
-      title: 'FPG – Finanzielle Freiheit erleben',
-      description: 'Meine persönliche Kernpräsentation: Was mich antreibt, wie ich arbeite und warum der richtige Partner entscheidend ist.'
-    }
-  ];
-
-  window._presListResolved = presentations;
-
-  grid.innerHTML = presentations.map((p, i) => {
-    const delay = (i * 0.1 + 0.1).toFixed(1);
-    const safeTitle = (p.title || p.srcUrl).replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const safeDesc  = (p.description || '').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-
-    // Statischer Vorschau-Platzhalter (kein Live-iFrame mehr – verhindert
-    // automatisches Scrollen/Verhalten aus den eingebetteten Präsentationsseiten)
-    const thumbContent = `
-        <div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg, var(--navy) 0%, #1a2f54 100%);">
-          <span style="font-size:2.5rem;opacity:0.5;">🎬</span>
-        </div>
-      `;
-
-    const playAction = `openPresModal(${i})`;
-
-    // Nur Präsentation öffnen – kein Termin-buchen-Button
-    const primaryBtn = `<button onclick="openPresModal(${i})" style="background:var(--gold);color:var(--navy);border:none;padding:0.5rem 1.2rem;border-radius:6px;font-weight:700;font-size:0.85rem;cursor:pointer;display:inline-flex;align-items:center;gap:0.4rem;">
-              🎬 Präsentation öffnen
-            </button>`;
-
-    return `
-      <div class="presentation-card reveal" id="pcard-${p.id}" style="transition-delay:${delay}s;">
-        <div class="presentation-thumb" style="position:relative;padding:0;height:220px;overflow:hidden;">
-          ${thumbContent}
-          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;background:rgba(15,31,61,0.5);z-index:2;">
-            <button class="play-btn" onclick="${playAction}" style="z-index:3;">▶</button>
-            <span class="presentation-label" style="z-index:3;">${safeTitle}</span>
-          </div>
-        </div>
-        <div class="presentation-info">
-          <h3>${safeTitle}</h3>
-          ${safeDesc ? `<p>${safeDesc}</p>` : ''}
-          <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.75rem;">
-            ${primaryBtn}
-          </div>
-        </div>
-      </div>`;
-  }).join('');
-
-  // Dynamisch eingefügte .reveal-Elemente sofort sichtbar machen
-  // (globaler Observer läuft vor dem Rendern → manuell nachholen)
-  requestAnimationFrame(() => {
-    grid.querySelectorAll('.reveal').forEach(el => {
-      el.classList.add('visible');
-      if (typeof observer !== 'undefined') observer.unobserve(el);
-    });
-  });
-})();
-
-window.openPresModal = function(idx) {
-  const list = window._presListResolved || [];
-  const p = list[idx];
-  if (p && p.srcUrl) showPresentationOverlay(p.srcUrl);
-};
-
-// Legacy aliases (für den Fall dass noch alte onclick-Handler irgendwo existieren)
-window.openFPGPresentation = () => window.openPresModal(1);
-window.openPraesentation2  = () => window.openPresModal(0);
 
 </script>
 
