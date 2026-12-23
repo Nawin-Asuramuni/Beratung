@@ -63,7 +63,7 @@ function kalender(aendern) {
   return { huelle, starten, leeren() { wahl.tag = wahl.zeit = null; melden(); if (zeiten) zeichnen(); }, dauer: () => zeiten?.dauer || 30 };
 }
 
-function formular({ schritte, fertig }) {
+function formular({ schritte, fertig, zusatz }) {
   const nr = ++nummer, form = el('form', { novalidate: '' });
   let termin = '', schritt = 0;
   const themenFehler = el('span', { class: 'af-fehler', role: 'alert' }), terminFehler = el('span', { class: 'af-fehler', role: 'alert' }), okFehler = el('span', { class: 'af-fehler', role: 'alert' });
@@ -110,7 +110,7 @@ function formular({ schritte, fertig }) {
     weiter.disabled = true; weiter.textContent = 'Wird gesendet …';
     try {
       const wann = termin;
-      await buchen({ art: 'website', vorname: w('vorname'), nachname: w('nachname'), telefon: w('telefon'), email: w('email'), ort: w('ort'), thema: form.elements.thema.value, notizen: w('notizen'), datetime: wann, dauer: kal.dauer() });
+      await buchen({ art: 'website', vorname: w('vorname'), nachname: w('nachname'), telefon: w('telefon'), email: w('email'), ort: w('ort'), thema: form.elements.thema.value, notizen: [zusatz?.(), w('notizen')].filter(Boolean).join(': '), datetime: wann, dauer: kal.dauer() });
       laden = null; form.reset(); kal.leeren(); geheZu(0, true); fertig(wann);
     } catch (f) {
       if (f.status === 409) { kal.leeren(); await kal.starten(true); geheZu(1, true); terminFehler.textContent = 'Dieser Termin wurde gerade vergeben. Bitte wählen Sie eine andere Zeit.'; }
@@ -131,11 +131,13 @@ function danke(wann, text, tun) {
 const fenster = el('dialog', { class: 'af af-fenster', 'aria-labelledby': 'af-titel' });
 const zu = el('button', { type: 'button', class: 'af-zu', 'aria-label': 'Fenster schließen', onclick: () => fenster.close() }, '✕');
 const kopf = el('div', { class: 'af-kopf' }, el('h2', { id: 'af-titel' }, 'Ihre kostenlose Analyse', el('p', {}, 'Drei kurze Schritte, unverbindlich.')), zu);
-const imFenster = formular({ schritte: true, fertig: wann => { const d = danke(wann, 'Schließen', () => fenster.close()); imFenster.leiste.hidden = imFenster.form.hidden = true; imFenster.form.style.display = imFenster.leiste.style.display = 'none'; kopf.querySelector('p').hidden = true; fenster.append(d); d.querySelector('h3').focus(); } });
+const imFenster = formular({ schritte: true, zusatz: () => herkunft, fertig: wann => { const d = danke(wann, 'Schließen', () => fenster.close()); imFenster.leiste.hidden = imFenster.form.hidden = true; imFenster.form.style.display = imFenster.leiste.style.display = 'none'; kopf.querySelector('p').hidden = true; fenster.append(d); d.querySelector('h3').focus(); } });
 fenster.append(kopf, imFenster.leiste, imFenster.form); document.body.append(fenster);
 fenster.addEventListener('click', e => { if (e.target === fenster) { const r = fenster.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) fenster.close(); } });
 fenster.addEventListener('close', () => { document.documentElement.style.overflow = ''; });
-window.analyseOeffnen = thema => {
+let herkunft = '';   // z. B. aus welcher Präsentation die Anfrage kommt, steht im Tracker vor der Nachricht
+window.analyseOeffnen = (thema, von = '') => {
+  herkunft = von;
   fenster.querySelector('.af-fertig')?.remove(); imFenster.form.style.display = imFenster.leiste.style.display = ''; imFenster.leiste.hidden = imFenster.form.hidden = false; kopf.querySelector('p').hidden = false;
   if (thema) imFenster.thema(thema);
   document.documentElement.style.overflow = 'hidden'; fenster.showModal(); imFenster.start();

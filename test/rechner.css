@@ -61,7 +61,8 @@
 .rx-hinweis { font-size:.86rem; line-height:1.6; color:#5b6680; margin-top:1.25rem; max-width:75ch; }
 
 /* ── Anfrage: Fenster und Abschnitt ── */
-.af { --linie:#ddd7cb; --text2:#55627e; color:var(--navy); font-family:'DM Sans',sans-serif; }
+
+.af { --navy:#0f1f3d; --gold:#b8923a; --gold-light:#d4af5c; --linie:#ddd7cb; --text2:#55627e; color:var(--navy); font-family:'DM Sans',sans-serif; }
 dialog.af-fenster { border:0; padding:0; margin:auto; width:min(620px,calc(100vw - 1.5rem)); max-height:min(860px,calc(100dvh - 1.5rem)); border-radius:20px; background:#fff; color:var(--navy); overflow:hidden; }
 dialog.af-fenster[open] { display:flex; flex-direction:column; animation:afAuf .28s cubic-bezier(.2,.8,.3,1); }
 dialog.af-fenster::backdrop { background:rgba(8,19,42,.72); backdrop-filter:blur(4px); }
@@ -120,3 +121,5 @@ dialog.af-fenster::backdrop { background:rgba(8,19,42,.72); backdrop-filter:blur
   .af-zeile { grid-template-columns:minmax(0,1fr); }
 }
 @media (prefers-reduced-motion:reduce) { dialog.af-fenster[open] { animation:none; } }
+
+.af h2, .af h3 { font-family:'Playfair Display',serif; color:var(--navy); }
