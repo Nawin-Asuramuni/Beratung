@@ -94,7 +94,6 @@
     <li><a href="#" class="nav-item active" data-page="dashboard"><i class="ti ti-layout-dashboard"></i><span>Dashboard</span></a></li>
     <li><a href="#" class="nav-item" data-page="contacts"><i class="ti ti-users"></i><span>Kontakte</span></a></li>
     <li><a href="#" class="nav-item" data-page="calendar"><i class="ti ti-calendar-week"></i><span>Wochenplan</span></a></li>
-    <li><a href="#" class="nav-item" data-page="export"><i class="ti ti-file-export"></i><span>Export / Monday</span></a></li>
     <li><a href="#" class="nav-item" data-page="kleinanzeigen"><i class="ti ti-speakerphone"></i><span>Kleinanzeigen</span></a></li>
     <li><a href="#" class="nav-item" data-page="notes"><i class="ti ti-notes"></i><span>Notizen</span></a></li>
     <li><a href="#" class="nav-item" data-page="socialmedia"><i class="ti ti-brand-instagram"></i><span>Social Media</span></a></li>
@@ -744,7 +743,20 @@
 </style>
 
 
-<script type="module" src="app.js?v=7"></script>
+<script>
+// Daten erst laden, wenn die Anmeldung steht – vorher lehnt die Datenbank ab.
+(function() {
+  const warten = [];
+  window.nachAnmeldung = f => window.__angemeldet ? f() : warten.push(f);
+  window.__anmeldungFertig = () => { window.__angemeldet = true; while (warten.length) try { warten.shift()(); } catch (e) { console.warn(e); } };
+  // Eine Kleinanzeigen-Unterhaltung eindeutig erkennen (zwei Personen können gleich heißen)
+  window.kaChatSchluessel = c => {
+    try { const id = new URL(c.url).searchParams.get('conversationId'); if (id) return 'cid:' + id.toLowerCase(); } catch {}
+    return (c.contactName||'').trim().toLowerCase() + '||' + (c.url||'').split(/[?#]/)[0].replace(/\/$/,'').toLowerCase();
+  };
+})();
+</script>
+<script type="module" src="app.js?v=8"></script>
 
 <!-- Auth-Loading: festes Overlay außerhalb von #content, damit JS-Fehler es nicht verstecken -->
 <div id="auth-loading" style="
@@ -7442,7 +7454,7 @@ const firebaseConfig = {
 const fbApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const db = getFirestore(fbApp);
 
-onSnapshot(query(collection(db,'contacts'), orderBy('createdAt','desc')), (snap) => {
+window.nachAnmeldung(() => onSnapshot(query(collection(db,'contacts'), orderBy('createdAt','desc')), (snap) => {
   const list = snap.docs
     .map(d => ({ id:d.id, ...d.data() }))
     .filter(c => c.contactCategory === 'mandant' || c.contactCategory === 'mandantMitarbeiter')
@@ -7451,7 +7463,7 @@ onSnapshot(query(collection(db,'contacts'), orderBy('createdAt','desc')), (snap)
   window.__zkOnContactsUpdate?.(list);
 }, (err) => {
   console.warn('Ziel-Kompass Kontakt-Sync fehlgeschlagen:', err.message);
-});
+}));
 </script>
 <!-- ===== END ZIELE MANDANTEN-SYNC ===== -->
 
@@ -7659,9 +7671,9 @@ onSnapshot(query(collection(db,'contacts'), orderBy('createdAt','desc')), (snap)
 // ── Firestore-Sync: lädt Social- und KA-Chats aus Firestore ──
 // Funktioniert auch wenn der Tracker-Tab zwischenzeitlich geschlossen war.
 import { initializeApp, getApps }
-  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+  from 'https://www.gstatic.com/firebasejs/11.3.1/firebase-app.js';   // gleiche Version wie app.js, damit die Anmeldung gilt
 import { getFirestore, collection, getDocs, query, orderBy, limit }
-  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+  from 'https://www.gstatic.com/firebasejs/11.3.1/firebase-firestore.js';
 
 const FIREBASE_CONFIG = {
   apiKey:            "AIzaSyBxiDftvsNOfElvrt8hhLaUA0HDoSyuK-g",
@@ -7759,7 +7771,7 @@ async function syncKaChats() {
     let local = [];
     try { local = JSON.parse(localStorage.getItem('ka_kleinanzeigen_chats') || '[]'); } catch {}
 
-    const key = c => `${(c.contactName||'').toLowerCase()}||${(c.url||'').split('?')[0].replace(/\/$/,'')}`;
+    const key = window.kaChatSchluessel;
     const byKey = {};
     local.forEach(c => { byKey[key(c)] = c; });
 
@@ -7790,9 +7802,7 @@ async function syncKaChats() {
   }
 }
 
-window.addEventListener('DOMContentLoaded', async () => {
-  await Promise.all([syncSocialChats(), syncKaChats()]);
-});
+window.nachAnmeldung(() => Promise.all([syncSocialChats(), syncKaChats()]));
 
 // Manuell aufrufbar aus app.js: window.firestoreSyncChats()
 window.firestoreSyncChats = async () => {

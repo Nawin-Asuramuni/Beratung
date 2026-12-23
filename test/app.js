@@ -183,7 +183,8 @@ async function loadContacts() {
     if (currentPage === 'dashboard') renderDashboard();
     if (currentPage === 'contacts') renderContacts(..._contactFilter);
     if (currentPage === 'calendar') renderCalendar();
-    if (currentPage === 'export') renderExport();
+    const anzahl = document.getElementById('exportAnzahl');
+    if (anzahl) anzahl.textContent = contacts.length;
   }, err => {
     console.warn('Firestore not connected, using local data:', err.message);
   });
@@ -215,7 +216,6 @@ const pages = {
   dashboard: { title: 'Dashboard', render: renderDashboard },
   contacts:  { title: 'Kontakte',  render: renderContacts },
   calendar:  { title: 'Wochenplan', render: renderCalendar },
-  export:    { title: 'Export / Monday', render: renderExport },
   settings:  { title: 'Einstellungen', render: renderSettings },
   kleinanzeigen: { title: 'Kleinanzeigen', render: () => window.renderKleinanzeigen?.() },
   // Bereiche mit eigenem Aufbau: erscheinen im Inhaltsbereich, Menü und Kopfzeile bleiben stehen
@@ -3450,80 +3450,42 @@ window.deleteContact = async function(id) {
 };
 
 // ============================================================
-// EXPORT PAGE
+// EXPORT (Bereich in den Einstellungen)
 // ============================================================
-function renderExport() {
-  const settings = JSON.parse(localStorage.getItem('crmSettings') || '{}');
+const EXPORT_SPALTEN = [['Vorname','vorname'],['Nachname','nachname'],['Telefon','telefon'],['E-Mail','email'],['Ort','ort'],['Thema','thema'],['Quelle','quelle'],['Status','status'],['Notizen','notizen']];
 
-  document.getElementById('content').innerHTML = `
-    <div class="export-section">
-      <h3><i class="ti ti-copy" style="margin-right:6px;"></i>Alle Kontakte kopieren</h3>
-      <p>Kopiert alle Kontakte als tabellarische Daten – einfach in Monday.com einfügen.</p>
-      <button class="btn-primary" id="copyAll"><i class="ti ti-clipboard"></i> In Zwischenablage kopieren</button>
-    </div>
-
-    <div class="export-section">
-      <h3><i class="ti ti-file-text" style="margin-right:6px;"></i>CSV Export</h3>
-      <p>Lädt alle Kontakte als CSV-Datei herunter.</p>
-      <button class="btn-primary" id="downloadCsv"><i class="ti ti-download"></i> CSV herunterladen</button>
-    </div>
-
-    <div class="export-section">
-      <h3><i class="ti ti-brand-monday" style="margin-right:6px;"></i>Monday.com Direktsync</h3>
-      <p>
-        ${settings.mondayKey ? `<span style="color:var(--green)"><i class="ti ti-check-circle"></i> API-Key hinterlegt</span>` : `<span style="color:var(--amber)"><i class="ti ti-alert-circle"></i> Noch kein API-Key – in den Einstellungen hinterlegen</span>`}
+function buildExportSettingsHTML() {
+  return `
+    <div class="settings-section" id="exportSettingsSection">
+      <h3>Export <span style="font-weight:400;font-size:11px;">Kontakte für Monday oder Excel</span></h3>
+      <p style="font-size:13px;color:var(--text2);line-height:1.5;margin-bottom:14px;">
+        Alle <strong id="exportAnzahl">${contacts.length}</strong> Kontakte mit Telefon, E-Mail, Ort, Thema, Quelle, Status und Notizen.
+        Kopiert lassen sie sich in Monday direkt in ein Board einfügen.
       </p>
-      <button class="btn-primary" id="mondaySync" ${!settings.mondayKey ? 'disabled style="opacity:0.5;"' : ''}>
-        <i class="ti ti-refresh"></i> Jetzt zu Monday synchronisieren
-      </button>
-      ${!settings.mondayKey ? `<button class="btn-ghost" style="margin-left:8px;" onclick="navigate('settings')"><i class="ti ti-settings"></i> Einstellungen öffnen</button>` : ''}
-    </div>
-
-    <div class="export-section">
-      <h3>Vorschau (${contacts.length} Kontakte)</h3>
-      <div class="contacts-table-wrap">
-        <table class="contacts-table" style="font-size:13px;">
-          <thead><tr><th>Name</th><th>Telefon</th><th>E-Mail</th><th>Thema</th><th>Status</th><th>Quelle</th><th>Ort</th></tr></thead>
-          <tbody>${contacts.map(c => `<tr>
-            <td>${esc(c.vorname)} ${esc(c.nachname)}</td>
-            <td>${esc(c.telefon||'')}</td><td>${esc(c.email||'')}</td>
-            <td>${esc(c.thema||'')}</td><td>${esc(c.status||'')}</td>
-            <td>${esc(c.quelle||'')}</td><td>${esc(c.ort||'')}</td>
-          </tr>`).join('')}</tbody>
-        </table>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="btn-ghost" id="copyAll"><i class="ti ti-clipboard"></i> Für Monday kopieren</button>
+        <button type="button" class="btn-ghost" id="downloadCsv"><i class="ti ti-download"></i> CSV-Datei herunterladen</button>
       </div>
-    </div>
-  `;
-
-  document.getElementById('copyAll').addEventListener('click', () => {
-    const header = 'Vorname\tNachname\tTelefon\tE-Mail\tOrt\tThema\tQuelle\tStatus\tNotizen';
-    const rows = contacts.map(c => `${c.vorname}\t${c.nachname}\t${c.telefon||''}\t${c.email||''}\t${c.ort||''}\t${c.thema||''}\t${c.quelle||''}\t${c.status||''}\t${c.notizen||''}`);
-    navigator.clipboard.writeText([header, ...rows].join('\n'));
-    toast('In Zwischenablage kopiert! Jetzt in Monday einfügen.');
-  });
-
-  document.getElementById('downloadCsv').addEventListener('click', () => {
-    const header = 'Vorname,Nachname,Telefon,E-Mail,Ort,Thema,Quelle,Status,Notizen';
-    const rows = contacts.map(c => [c.vorname,c.nachname,c.telefon,c.email,c.ort,c.thema,c.quelle,c.status,c.notizen].map(v => `"${(v||'').replace(/"/g,'""')}"`).join(','));
-    const csv = [header, ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = `leads_${new Date().toISOString().slice(0,10)}.csv`; a.click();
-    toast('CSV wird heruntergeladen.');
-  });
-
-  if (settings.mondayKey) {
-    document.getElementById('mondaySync').addEventListener('click', () => syncToMonday(settings));
-  }
+    </div>`;
 }
 
-async function syncToMonday(settings) {
-  if (!settings.mondayKey || !settings.mondayBoardId) {
-    toast('Bitte API-Key und Board-ID in den Einstellungen hinterlegen.', 'error'); return;
-  }
-  toast('Monday.com Sync wird vorbereitet...');
-  // Monday GraphQL API call – wird aktiviert sobald API-Key hinterlegt
-  // Die Implementierung ist vorbereitet und wartet auf deinen API-Key
+function bindExport() {
+  document.getElementById('copyAll')?.addEventListener('click', async () => {
+    // Zeilenumbrüche und Tabs würden in Monday die Spalten verschieben
+    const zelle = v => String(v || '').replace(/\s*[\t\r\n]+\s*/g, ' ');
+    const text = [EXPORT_SPALTEN.map(x => x[0]), ...contacts.map(c => EXPORT_SPALTEN.map(x => zelle(c[x[1]])))].map(z => z.join('\t')).join('\n');
+    try { await navigator.clipboard.writeText(text); toast(`${contacts.length} Kontakte kopiert. Jetzt in Monday einfügen.`); }
+    catch { toast('Kopieren hat nicht geklappt. Bitte die CSV-Datei nehmen.', 'error'); }
+  });
+  document.getElementById('downloadCsv')?.addEventListener('click', () => {
+    // Fremde Eingaben, die mit = + - @ beginnen, dürfen in Excel nicht als Formel laufen; Telefonnummern bleiben
+    const zelle = v => { v = String(v || ''); if (/^[=@+\-\t]/.test(v) && !/^\+?[\d\s()\/-]+$/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
+    const csv = [EXPORT_SPALTEN.map(x => x[0]), ...contacts.map(c => EXPORT_SPALTEN.map(x => zelle(c[x[1]])))].map(z => z.join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));   // Kennung am Anfang: Umlaute in Excel
+    a.download = `kontakte_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
 }
 
 // ============================================================
@@ -4532,7 +4494,7 @@ window._brkToggle = function(day, show) {
 
 // Einheitliche Symbole statt Emojis, Beschreibung direkt unter der Überschrift
 function styleSettings() {
-  const ICONS = [['e mail','ti-mail'],['terminarten','ti-calendar-event'],['mobilität','ti-car'],['verfügbarkeit','ti-clock-hour-9'],['technische','ti-plug-connected'],['webseiten','ti-world'],['wochenübersicht','ti-calendar-share'],['kategorie','ti-tags'],['vorlage','ti-message-2']];
+  const ICONS = [['e mail','ti-mail'],['terminarten','ti-calendar-event'],['mobilität','ti-car'],['verfügbarkeit','ti-clock-hour-9'],['technische','ti-plug-connected'],['webseiten','ti-world'],['wochenübersicht','ti-calendar-share'],['export','ti-file-export'],['kategorie','ti-tags'],['vorlage','ti-message-2']];
   const strip = el => { for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { n.textContent = n.textContent.replace(/^[\s\p{Extended_Pictographic}\uFE0F\u200D]+/u, ''); break; } };
   document.querySelectorAll('.settings-section').forEach(sec => {
     const h3 = sec.querySelector(':scope > h3');
@@ -6066,6 +6028,7 @@ onAuthStateChanged(auth, (user) => {
     hideLoginScreen();
     showLogoutBtn(user);
     window.navigate = navigate;
+    window.__anmeldungFertig?.();
     loadContacts();
     loadCallSlots();
     loadGoogleCalendarEvents();
@@ -6241,17 +6204,28 @@ function buildCategorySettingsHTML(s) {
 
 // ── Monkey-Patch renderSettings: Kategorie-Sektion + Speichern erweitern ──
 const _origRenderSettings = renderSettings;
+(function vorlagenHeilen() {
+  try {
+    const s = JSON.parse(localStorage.getItem('crmSettings') || '{}'); let neu = false;
+    for (const k of ['altTemplateMandant', 'altTemplatePrivat', 'altTemplateMitarbeiter']) {
+      if (!/[\u00C2\u00C3\u00E2\u00F0][\u0080-\u00BF]/.test(s[k] || '')) continue;
+      s[k] = s[k].replace(/[\u0080-\u00FF]+/g, t => { try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(t, c => c.charCodeAt(0))); } catch { return t; } });
+      neu = true;
+    }
+    if (neu) localStorage.setItem('crmSettings', JSON.stringify(s));
+  } catch {}
+})();
 
 function buildAltTemplateSettingsHTML(s) {
-  const defMandant     = `Guten Tag {vorname},\n\nder von Ihnen gew\xc3\xbcnschte Termin ist leider nicht verf\xc3\xbcgbar. Ich biete Ihnen gerne folgende Alternativtermine an:\n\n{termine}\n\nBitte teilen Sie mir mit, welcher Termin f\xc3\xbcr Sie passt.\n\nMit freundlichen Gr\xc3\xbc\xc3\x9fen\n{gruss}`;
-  const defPrivat      = `Hey {vorname} \xf0\x9f\x91\x8b\n\nder gew\xc3\xbcnschte Termin klappt leider nicht. Ich habe aber noch folgende freie Zeitfenster:\n\n{termine}\n\nSag mir einfach, was dir passt! \xf0\x9f\x99\x8c\n{gruss}`;
-  const defMitarbeiter = `Hallo {vorname},\n\nder angefragte Termin ist leider belegt. Ich schlage folgende Alternativen vor:\n\n{termine}\n\nBitte kurz R\xc3\xbcckmeldung, welcher Termin passt.\n\nViele Gr\xc3\xbc\xc3\x9fe\n{gruss}`;
+  const defMandant     = `Guten Tag {vorname},\n\nder von Ihnen gewünschte Termin ist leider nicht verfügbar. Ich biete Ihnen gerne folgende Alternativtermine an:\n\n{termine}\n\nBitte teilen Sie mir mit, welcher Termin für Sie passt.\n\nMit freundlichen Grüßen\n{gruss}`;
+  const defPrivat      = `Hey {vorname} 👋\n\nder gewünschte Termin klappt leider nicht. Ich habe aber noch folgende freie Zeitfenster:\n\n{termine}\n\nSag mir einfach, was dir passt! 🙌\n{gruss}`;
+  const defMitarbeiter = `Hallo {vorname},\n\nder angefragte Termin ist leider belegt. Ich schlage folgende Alternativen vor:\n\n{termine}\n\nBitte kurz Rückmeldung, welcher Termin passt.\n\nViele Grüße\n{gruss}`;
   return `
     <!-- \u2500\u2500 ALTERNATIVTERMIN-VORLAGEN \u2500\u2500 -->
     <div class="settings-subsection" id="altTemplateSettingsSection">
       <h4><i class="ti ti-mail" style="margin-right:6px;"></i>E-Mail-Vorlagen \u2013 Alternativtermine</h4>
       <p style="font-size:13px;color:var(--text2);margin-bottom:6px;line-height:1.5;">
-        Diese Texte werden vorausgef\xc3\xbcllt, wenn du bei einer Anfrage auf <strong>\u201eAlternativen anbieten\u201c</strong> klickst.
+        Diese Texte werden vorausgefüllt, wenn du bei einer Anfrage auf <strong>\u201eAlternativen anbieten\u201c</strong> klickst.
         Du kannst den Text vor dem Senden noch anpassen.
       </p>
       <p style="font-size:12px;color:var(--text3);margin-bottom:16px;">
@@ -6264,37 +6238,37 @@ function buildAltTemplateSettingsHTML(s) {
         <div class="field full">
           <label style="display:flex;align-items:center;gap:6px;">
             <span style="width:10px;height:10px;border-radius:3px;background:#6366f1;display:inline-block;"></span>
-            Vorlage f\xc3\xbcr <strong>Mandanten</strong> (formell)
+            Vorlage für <strong>Mandanten</strong> (formell)
           </label>
           <textarea id="s_altTemplateMandant" rows="6"
             style="background:var(--bg2);border:1px solid var(--border2);color:var(--text);border-radius:8px;
             padding:10px 12px;font-size:13px;font-family:inherit;width:100%;resize:vertical;line-height:1.6;"
-            placeholder="Vorlage f\xc3\xbcr Mandanten...">${s.altTemplateMandant || defMandant}</textarea>
+            placeholder="Vorlage für Mandanten...">${s.altTemplateMandant || defMandant}</textarea>
         </div>
         <div class="field full">
           <label style="display:flex;align-items:center;gap:6px;">
             <span style="width:10px;height:10px;border-radius:3px;background:#f59e0b;display:inline-block;"></span>
-            Vorlage f\xc3\xbcr <strong>Private Kontakte</strong> (per du)
+            Vorlage für <strong>Private Kontakte</strong> (per du)
           </label>
           <textarea id="s_altTemplatePrivat" rows="6"
             style="background:var(--bg2);border:1px solid var(--border2);color:var(--text);border-radius:8px;
             padding:10px 12px;font-size:13px;font-family:inherit;width:100%;resize:vertical;line-height:1.6;"
-            placeholder="Vorlage f\xc3\xbcr private Kontakte...">${s.altTemplatePrivat || defPrivat}</textarea>
+            placeholder="Vorlage für private Kontakte...">${s.altTemplatePrivat || defPrivat}</textarea>
         </div>
         <div class="field full">
           <label style="display:flex;align-items:center;gap:6px;">
             <span style="width:10px;height:10px;border-radius:3px;background:#8b5cf6;display:inline-block;"></span>
-            Vorlage f\xc3\xbcr <strong>Mitarbeiter-Anfragen</strong>
+            Vorlage für <strong>Mitarbeiter-Anfragen</strong>
           </label>
           <textarea id="s_altTemplateMitarbeiter" rows="6"
             style="background:var(--bg2);border:1px solid var(--border2);color:var(--text);border-radius:8px;
             padding:10px 12px;font-size:13px;font-family:inherit;width:100%;resize:vertical;line-height:1.6;"
-            placeholder="Vorlage f\xc3\xbcr Mitarbeiter-Anfragen...">${s.altTemplateMitarbeiter || defMitarbeiter}</textarea>
+            placeholder="Vorlage für Mitarbeiter-Anfragen...">${s.altTemplateMitarbeiter || defMitarbeiter}</textarea>
         </div>
       </div>
       <p style="font-size:12px;color:var(--text3);margin-top:10px;">
         <i class="ti ti-info-circle"></i>
-        Die Vorlagen werden lokal gespeichert und erscheinen vorausgef\xc3\xbcllt im Sende-Dialog.
+        Die Vorlagen werden lokal gespeichert und erscheinen vorausgefüllt im Sende-Dialog.
       </p>
     </div>
   `;
@@ -6331,6 +6305,12 @@ function _extRenderSettings() {
         document.getElementById('saveSettings')?.parentElement
           .insertAdjacentHTML('beforebegin', buildCategorySettingsHTML(s));
       }
+    }
+
+    // ── Export als letzter Bereich ──
+    if (!document.getElementById('exportSettingsSection')) {
+      document.getElementById('saveSettings')?.parentElement.insertAdjacentHTML('beforebegin', buildExportSettingsHTML());
+      bindExport();
     }
 
     initSettingsCollapse();
@@ -6809,7 +6789,7 @@ async function kaLoadVorlagenFromFirestore() {
     console.warn('[KA] Vorlagen aus Firestore laden fehlgeschlagen:', e.message);
   }
 }
-kaLoadVorlagenFromFirestore();
+window.nachAnmeldung(kaLoadVorlagenFromFirestore);
 
 window.kaSaveVorlage = function(id) {
   const el = document.getElementById(id);
@@ -6855,7 +6835,9 @@ function kaInitFirebase() {
       snap.forEach(d => kaFirebaseLeads.push({ id: d.id, ...d.data() }));
       kaFirebaseAvailable = true;
       const contentEl = document.getElementById('content');
-      if (contentEl && document.querySelector('.nav-item.active[data-page="kleinanzeigen"]')) {
+      // Offenen KI-Vorschlag nicht durch Neuzeichnen wegwischen
+      const vorschlagOffen = [...document.querySelectorAll('[id^="ka-reply-box-"]')].some(b => b.style.display === 'block');
+      if (contentEl && !vorschlagOffen && document.querySelector('.nav-item.active[data-page="kleinanzeigen"]')) {
         renderKleinanzeigen();
       }
     }, err => {
@@ -7707,58 +7689,46 @@ function kaRenderKaChats() {
   return statsBar + cards;
 }
 
-window.kaDeleteKaChat = function(idx) {
+window.kaDeleteKaChat = async function(idx) {
+  const chats = kaLoadKaChats();
+  const chat = chats[idx];
+  if (!chat || !confirm('Chat wirklich löschen?')) return;
+  const k = window.kaChatSchluessel(chat);
+  localStorage.setItem(KA_CHAT_KEY, JSON.stringify(chats.filter(c => window.kaChatSchluessel(c) !== k)));
+  window.kaOpenTab?.('chats');
+  // Auch in Erweiterung und Datenbank löschen, sonst kommt der Chat beim nächsten Laden zurück
+  window.dispatchEvent(new CustomEvent('ka_chat_geloescht', { detail: JSON.stringify({ url: chat.url, contactName: chat.contactName }) }));
   try {
-    const chats = kaLoadKaChats();
-    chats.splice(idx, 1);
-    localStorage.setItem(KA_CHAT_KEY, JSON.stringify(chats));
-    window.kaOpenTab?.('chats');
-  } catch {}
+    const snap = await getDocs(collection(kaDb, 'kaChats'));
+    await Promise.all(snap.docs.filter(d => window.kaChatSchluessel(d.data()) === k).map(d => deleteDoc(doc(kaDb, 'kaChats', d.id))));
+  } catch (e) { window.toast?.('Chat konnte in der Datenbank nicht gelöscht werden: ' + e.message, 'error'); }
 };
 
-window.kaKaSuggestReply = async function(idx) {
+// KI-Vorschlag: läuft über die Browser-Erweiterung, dort liegt auch der KI-Schlüssel
+window.kaKaSuggestReply = function(idx) {
   const box  = document.getElementById(`ka-reply-box-${idx}`);
   const area = document.getElementById(`ka-reply-text-${idx}`);
-  if (!box || !area) return;
+  const chat = kaLoadKaChats()[idx];
+  if (!box || !area || !chat) return;
   box.style.display = 'block';
-  area.value = 'Wird generiert…';
-  area.removeAttribute('readonly');
-
-  const chats = kaLoadKaChats();
-  const chat  = chats[idx];
-  if (!chat) { area.value = 'Chat nicht gefunden.'; return; }
-
-  const msgs = (chat.messages || []).slice(-10).map(m =>
-    `${m.sender === 'ich' ? 'Ich' : 'Kontakt'}: ${m.text}`
-  ).join('\n');
-
-  const prompt = `Du bist ein freundlicher Finanzberater, der auf Kleinanzeigen.de nach Mitarbeitern oder Mandanten sucht.
-Hier ist der bisherige Chat mit "${chat.contactName || 'der Person'}":
-
-${msgs || '(Noch keine Nachrichten)'}
-
-Schlage eine kurze, natürliche Antwortnachricht auf Deutsch vor (2-4 Sätze). Ziel: Interesse wecken, zum Gespräch einladen. Nur die Nachricht, kein Kommentar.`;
-
-  try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-6',
-        max_tokens: 300,
-        messages: [{ role: 'user', content: prompt }]
-      })
-    });
-    const data = await res.json();
-    area.value = data.content?.[0]?.text?.trim() || 'Kein Vorschlag generiert.';
-  } catch (e) {
-    area.value = 'Fehler beim Generieren: ' + e.message;
+  if (!document.documentElement.dataset.kaErweiterung) {
+    area.value = 'Dafür wird die Browser-Erweiterung ab Version 3 gebraucht. Bitte installieren und diese Seite neu laden.';
+    return;
   }
+  area.value = 'Vorschlag wird geschrieben …';
+  area.removeAttribute('readonly');
+  const id = Math.random().toString(36).slice(2);
+  let uhr;
+  const fertig = text => { clearTimeout(uhr); window.removeEventListener('ka_ki_antwort', hoeren); if (area.isConnected) area.value = text; };
+  const hoeren = e => { try { const a = JSON.parse(e.detail); if (a.id === id) fertig(a.text || a.fehler); } catch {} };
+  window.addEventListener('ka_ki_antwort', hoeren);
+  uhr = setTimeout(() => fertig('Keine Antwort von der Erweiterung. Bitte Seite neu laden und noch einmal versuchen.'), 30000);
+  window.dispatchEvent(new CustomEvent('ka_ki_anfrage', { detail: JSON.stringify({ id, verlauf: (chat.messages || []).slice(-10) }) }));
 };
 
 // Live-Update wenn Extension neuen KA-Chat speichert
 window.addEventListener('ka_kleinanzeigen_chat_updated', () => {
-  if (document.querySelector('.nav-item.active[data-page="kleinanzeigen"]')) {
+  if (document.querySelector('.nav-item.active[data-page="kleinanzeigen"]') && kaActiveTab === 'chats') {
     window.kaOpenTab?.('chats');
   }
 });
@@ -7849,7 +7819,7 @@ window.kaRenderSocialMedia = kaRenderSocialMedia;
 // (Kleinanzeigen-Tab UND der "Chats"-Tab im Social-Media-Panel)
 window.kaRefreshSocialMedia = function() {
   const html = kaRenderSocialMedia();
-  const ka = document.getElementById('ka-tab-content');
+  const ka = kaActiveTab === 'socialMedia' ? document.getElementById('ka-tab-content') : null;   // andere Reiter nicht überschreiben
   if (ka) ka.innerHTML = html;
   // Chats-Tab im Social-Media-Panel: Checkboxen + Plattform-Akkordeons einfügen
   const platBox = document.getElementById('smTabPlatforms');
@@ -7932,7 +7902,7 @@ window.kaSocialAddContact = async function(id) {
 
 // ── Init ───────────────────────────────────────────────────────
 // Firebase sofort starten — app.js lädt parallel, Firebase-SDK dedupliziert die App-Instanz
-kaInitFirebase();
+window.nachAnmeldung(kaInitFirebase);
 
 // pages-Eintrag ist bereits in app.js definiert (window.pages).
 // Kein separates Registrieren nötig – verhindert frühere setTimeout-Endlosschleife.
