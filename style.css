@@ -296,3 +296,100 @@ html, body { height: 100%; font-family: 'DM Sans', sans-serif; background: var(-
   .contacts-table { font-size: 13px; }
   .contacts-table td, .contacts-table th { padding: 10px 8px; }
 }
+
+/* ============================================================
+   GESTALTUNG 2027 – Navy & Gold, passend zu Website und Buchung
+   ============================================================ */
+:root {
+  --bg: #0b1424; --bg2: #111d33; --bg3: #192842; --surface: #111d33; --surface2: #1e2f4d;
+  --border: rgba(226,214,184,0.10); --border2: rgba(226,214,184,0.20);
+  --text: #f4f0e7; --text2: #b4bccb; --text3: #8b96aa;
+  --accent: #d6b566; --accent2: #e6cb87;
+  --radius: 10px; --radius-lg: 14px; --sidebar-w: 232px;
+}
+html, body { font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+::selection { background: rgba(214,181,102,.35); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+.logo span { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 600; letter-spacing: .01em; }
+.topbar { background: rgba(11,20,36,.86); backdrop-filter: blur(14px); padding: 14px 24px; }
+.page-title { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 600; }
+.sidebar { background: #0e192d; }
+.sidebar-header { border-bottom: none; padding: 22px 18px 12px; }
+.nav-item { padding: 10px 14px; margin: 2px 10px; font-weight: 500; }
+.nav-item.active { background: rgba(214,181,102,.13); color: var(--accent); font-weight: 600; }
+.content { padding: 28px 24px 64px; max-width: 1240px; margin: 0 auto; }
+
+.btn-primary { background: var(--accent); color: #141b2a; font-weight: 600; font-family: inherit; }
+.btn-primary:hover { background: var(--accent2); }
+.btn-primary:disabled { opacity: .45; cursor: default; }
+.btn-ghost { font-family: inherit; font-weight: 500; }
+
+/* Kennzahlen: eine ruhige Leiste statt fünf bunter Kästen */
+.stats-grid { grid-template-columns: repeat(5, 1fr); gap: 0; margin-bottom: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.stat-card { background: none; border: none; border-radius: 0; border-right: 1px solid var(--border); padding: 18px 20px; gap: 2px; }
+.stat-card:last-child { border-right: none; }
+.stat-label { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text2); }
+.stat-value, .stat-card.blue .stat-value { font-family: 'DM Sans', sans-serif; font-variant-numeric: tabular-nums; font-size: 30px; line-height: 1.2; color: var(--text); }
+.stat-sub { color: var(--text3); }
+
+.contacts-table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.contacts-table th { text-transform: none; letter-spacing: 0; font-size: 13px; padding: 12px 16px; }
+.contacts-table td { padding: 13px 16px; }
+.contacts-table tr:last-child td { border-bottom: none; }
+.contacts-table td:last-child { white-space: nowrap; }
+.contact-name { font-weight: 600; }
+.search-box { padding: 10px 14px; }
+.search-box:focus-within { border-color: var(--accent); }
+.filter-select { flex: 0 0 180px; }
+.call-btn { background: none; border: none; padding: 0; color: var(--text); font-variant-numeric: tabular-nums; }
+.call-btn i { color: var(--accent); }
+.call-btn:hover { background: none; color: var(--accent); }
+.action-row .call-btn, .content > div > div > .call-btn { border: 1px solid var(--border2); padding: 9px 14px; border-radius: var(--radius); }
+
+.detail-card h3, .settings-section h3 { text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--text); }
+.stat-label, .field label { color: var(--text2); }
+.history-item { border-left: none; background: var(--bg3); }
+.field input, .field select, .field textarea { background: var(--bg); padding: 10px 12px; }
+.field input:focus, .field select:focus, .field textarea:focus { box-shadow: 0 0 0 3px rgba(214,181,102,.16); }
+.modal { box-shadow: 0 24px 64px rgba(0,0,0,.5); }
+.modal-header h2 { font-size: 18px; }
+.empty-state i { color: var(--accent); opacity: .6; font-size: 36px; }
+
+/* Ab Laptopbreite bleibt das Menü stehen */
+@media (min-width: 1100px) {
+  .sidebar { transform: none; }
+  .sidebar-close, .menu-btn { display: none; }
+  .main-wrap { margin-left: var(--sidebar-w); }
+  .overlay.show { display: none; }
+}
+@media (max-width: 760px) {
+  .content { padding: 18px 14px 48px; }
+  .topbar { padding: 12px 14px; flex-wrap: wrap; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .stat-card { border-bottom: 1px solid var(--border); padding: 14px 16px; }
+  .stat-card:nth-child(2n) { border-right: none; }
+  .stat-card:last-child { grid-column: 1 / -1; border-bottom: none; }
+  .filter-select { flex: 1 1 140px; }
+  /* Kontakte als Karten statt abgeschnittener Tabelle */
+  .contacts-table thead { display: none; }
+  .contacts-table tr { display: block; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  .contacts-table tr:last-child { border-bottom: none; }
+  .contacts-table td { display: block; border: none; padding: 3px 0; }
+  .contacts-table td:empty { display: none; }
+  .field input, .field select, .field textarea { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+.page-title, .logo span { font-variant-numeric: lining-nums; }
+.contacts-table td:last-child[style*="flex"] { display: table-cell !important; }
+.contacts-table td:last-child .btn-icon + .btn-icon { margin-left: 6px; }
+@media (max-width: 760px) {
+  .contacts-table td:last-child[style*="flex"] { display: block !important; padding-top: 8px; }
+  .topbar { gap: 8px 10px; }
+  #topAddBtn { order: 2; padding: 9px 13px; }
+  #ownBookingBtn { order: 1; margin-right: 0 !important; }
+  #user-info { order: 3; width: 100%; margin: 0 !important; flex-wrap: nowrap !important; overflow-x: auto; }
+  .contacts-header .btn-primary { display: none; }
+  .settings-section { padding: 16px 14px; }
+  .settings-section *, .field { min-width: 0; max-width: 100%; }
+}

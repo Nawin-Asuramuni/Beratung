@@ -58,11 +58,43 @@ let currentPage = 'dashboard';
 // ============================================================
 // HELPERS
 // ============================================================
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"'`]/g, ch => '&#' + ch.charCodeAt(0) + ';');
+}
+window.esc = esc;
+
+// Buchungen kommen von öffentlichen Seiten: Felder, die in Styles, IDs oder
+// Berechnungen landen, werden beim Laden auf gültige Werte begrenzt.
+function cleanSlot(s) {
+  const out = { ...s };
+  if ('apptDuration' in s) {
+    const d = Number(s.apptDuration);
+    out.apptDuration = Number.isFinite(d) && d > 0 && d <= 1440 ? d : null;
+  }
+  if (s.apptColor && !/^#[0-9a-f]{3,8}$/i.test(String(s.apptColor))) out.apptColor = null;
+  if (s.contactId && !/^[\w-]+$/.test(String(s.contactId))) out.contactId = null;
+  return out;
+}
+
+// Gleiche Telefonnummer (egal wie geschrieben) oder gleiche E-Mail = derselbe Kontakt
+function normTel(v) {
+  let d = String(v || '').replace(/\(0\)/g, '').replace(/[^\d+]/g, '');
+  if (d.startsWith('+')) d = d.slice(1);
+  else if (d.startsWith('00')) d = d.slice(2);
+  else if (d.startsWith('0')) d = '49' + d.slice(1);
+  return d.length >= 7 ? d : '';
+}
+function findDuplicate({ telefon, email }, exceptId = null) {
+  const t = normTel(telefon), m = String(email || '').trim().toLowerCase();
+  return contacts.find(c => c.id !== exceptId && (
+    (m && String(c.email || '').trim().toLowerCase() === m) || (t && normTel(c.telefon) === t))) || null;
+}
+
 function toast(msg, type = 'success') {
   const icon = type === 'success' ? 'ti-check' : 'ti-alert-circle';
   const el = document.createElement('div');
   el.className = `toast ${type}`;
-  el.innerHTML = `<i class="ti ${icon}"></i> ${msg}`;
+  el.innerHTML = `<i class="ti ${icon}"></i> ${esc(msg)}`;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 3000);
 }
@@ -83,7 +115,7 @@ function statusBadge(status) {
   else if (s.includes('angebot')) cls = 'badge-angebot';
   else if (s.includes('abgeschlossen') || s.includes('erfolg')) cls = 'badge-abgeschlossen';
   else if (s.includes('absag') || s.includes('nein') || s.includes('verloren')) cls = 'badge-abgesagt';
-  return `<span class="badge ${cls}">${status}</span>`;
+  return `<span class="badge ${cls}">${esc(status)}</span>`;
 }
 
 function now() {
@@ -95,14 +127,64 @@ function now() {
 // ============================================================
 // FIRESTORE DATA LOADING
 // ============================================================
+// ── Neue Buchungen einem Kontakt zuordnen ─────────────────────
+// Buchungsseiten dürfen Kontakte weder lesen noch doppelt anlegen. Kommt eine
+// Anfrage ohne Kontakt an, sucht der Tracker die Person und legt sie nur an, wenn sie fehlt.
+let _contactsLoaded = false;
+const _linking = new Set();
+async function kontaktZuordnen(person, extra, entry) {
+  const tel = normTel(person.telefon), mail = String(person.email || '').trim().toLowerCase();
+  const known = findDuplicate(person);
+  if (known) {
+    const history = [...(known.history || []), entry];
+    await updateDoc(doc(db, 'contacts', known.id), { history });
+    known.history = history;
+    return known.id;
+  }
+  // Feste Kennung aus Nummer oder E-Mail: auch zwei offene Tracker erzeugen nur einen Kontakt
+  const id = tel ? 'tel_' + tel : 'mail_' + mail.replace(/[^a-z0-9]/g, '_');
+  const neu = { vorname: person.vorname || '', nachname: person.nachname || '', telefon: person.telefon || '', email: person.email || '',
+    ort: person.ort || '', thema: person.thema || person.apptType || '', notizen: person.notizen || '', status: 'Neu', ...extra, history: [entry] };
+  await setDoc(doc(db, 'contacts', id), { ...neu, createdAt: serverTimestamp() });
+  if (!contacts.some(c => c.id === id)) contacts.unshift({ id, ...neu });
+  return id;
+}
+async function linkOpenRequests() {
+  if (!_contactsLoaded || auth.currentUser?.email !== ALLOWED_EMAIL) return;
+  // ohne Nummer und E-Mail ist niemand wiedererkennbar
+  const erkennbar = p => !!p && !!(normTel(p.telefon) || String(p.email || '').trim());
+  for (const slot of [...callSlots, ...privateSlots]) {
+    if (!(slot.type === 'anfrage' || slot.status === 'anfrage') || _linking.has(slot.id)) continue;
+    if (new Date(slot.datetime) < new Date()) continue; // Altfälle nicht anfassen
+    const m = slot.linkedMandantData;
+    const fehltKontakt = !slot.contactId && erkennbar(slot), fehltMandant = !slot.linkedMandantId && erkennbar(m);
+    if (!fehltKontakt && !fehltMandant) continue;
+    _linking.add(slot.id);
+    try {
+      const upd = {};
+      if (fehltKontakt) upd.contactId = await kontaktZuordnen(slot, {
+        quelle: slot.quelle || (slot.privateBooking ? 'Privates Buchungsformular' : 'Buchungslink'),
+        ...(slot.privateBooking ? { type: 'private', privateContact: true } : {}),
+      }, { type: 'anfrage', datetime: slot.datetime, note: slot.note || 'Terminanfrage', followup: null });
+      if (fehltMandant) upd.linkedMandantId = await kontaktZuordnen(m, { quelle: 'Mitarbeiter-Termin', contactCategory: 'mandantMitarbeiter' },
+        { type: 'anfrage', datetime: slot.datetime, note: `[Dreier-Termin] mit ${slot.vorname || ''} ${slot.nachname || ''}`, followup: null });
+      await updateDoc(doc(db, 'callSlots', slot.id), upd);
+      Object.assign(slot, upd);
+    } catch (e) { console.warn('Zuordnung fehlgeschlagen:', e.message); }
+  }
+}
+
 async function loadContacts() {
   const q = query(collection(db, 'contacts'), orderBy('createdAt', 'desc'));
   onSnapshot(q, snap => {
     contacts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    _contactsLoaded = true;
+    linkOpenRequests();
     if (currentPage === 'dashboard') renderDashboard();
-    if (currentPage === 'contacts') renderContacts();
+    if (currentPage === 'contacts') renderContacts(..._contactFilter);
     if (currentPage === 'calendar') renderCalendar();
-    if (currentPage === 'export') renderExport();
+    const anzahl = document.getElementById('exportAnzahl');
+    if (anzahl) anzahl.textContent = contacts.length;
   }, err => {
     console.warn('Firestore not connected, using local data:', err.message);
   });
@@ -111,10 +193,11 @@ async function loadContacts() {
 async function loadCallSlots() {
   const q = query(collection(db, 'callSlots'), orderBy('datetime', 'asc'));
   onSnapshot(q, snap => {
-    const all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const all = snap.docs.map(d => cleanSlot({ id: d.id, ...d.data() }));
     // ── Strikte Trennung: privat vs. geschäftlich ────────────────
     privateSlots = all.filter(s => s.privateBooking === true);
     callSlots    = all.filter(s => !s.privateBooking);
+    linkOpenRequests();
     // ─────────────────────────────────────────────────────────────
     if (currentPage === 'dashboard') renderDashboard();
     if (currentPage === 'calendar') renderCalendar();
@@ -133,79 +216,64 @@ const pages = {
   dashboard: { title: 'Dashboard', render: renderDashboard },
   contacts:  { title: 'Kontakte',  render: renderContacts },
   calendar:  { title: 'Wochenplan', render: renderCalendar },
-  export:    { title: 'Export / Monday', render: renderExport },
   settings:  { title: 'Einstellungen', render: renderSettings },
   kleinanzeigen: { title: 'Kleinanzeigen', render: () => window.renderKleinanzeigen?.() },
-  socialmedia:   { title: 'Social Media', render: () => window.openSocialMediaPanel?.() },
+  // Bereiche mit eigenem Aufbau: erscheinen im Inhaltsbereich, Menü und Kopfzeile bleiben stehen
+  notes:       { title: 'Notizen',         panel: 'notes-panel-embed',       render: () => window._initNotesPanel?.() },
+  socialmedia: { title: 'Social Media',    panel: 'socialmedia-panel-embed', render: () => {} },
+  ziele:       { title: 'Ziele',           panel: 'ziele-panel-embed',       render: () => {} },
+  protokoll:   { title: 'Protokollierung', panel: 'protokoll-panel-embed',   nav: 'notes', render: () => window._startProtokoll?.() },
+  owntermin:   { title: 'Eigener Termin',  panel: 'owntermin-panel-embed',   render: () => {
+    const f = document.getElementById('ownterminFrame');
+    f.src = 'eigener-termin.html?eingebettet=1'; // frisch laden, damit belegte Zeiten stimmen
+  } },
 };
 window.pages = pages; // Expose for kleinanzeigen.js (ES-Module scope fix)
 
-function navigate(page) {
-  // Falls Notizen- oder Social-Media-Overlay offen ist: erst schließen
-  const notesPanel = document.getElementById('notes-panel-embed');
-  if (notesPanel && notesPanel.style.display !== 'none') {
-    notesPanel.classList.remove('panel-visible');
-    notesPanel.classList.add('panel-closing');
-    document.body.style.overflow = '';
-    setTimeout(() => {
-      notesPanel.style.display = 'none';
-      notesPanel.classList.remove('panel-closing');
-    }, 220);
-  }
-  const smPanel = document.getElementById('socialmedia-panel-embed');
-  if (smPanel && smPanel.style.display !== 'none' && page !== 'socialmedia') {
-    smPanel.classList.remove('panel-visible');
-    smPanel.classList.add('panel-closing');
-    document.body.style.overflow = '';
-    setTimeout(() => {
-      smPanel.style.display = 'none';
-      smPanel.classList.remove('panel-closing');
-    }, 220);
-  }
+const PANELS = Object.values(pages).map(p => p.panel).filter(Boolean);
+PANELS.forEach(id => { const p = document.getElementById(id); if (p) document.body.appendChild(p); });
 
+// Genau ein Bereich ist sichtbar
+function showPanel(id) {
+  PANELS.forEach(pid => {
+    const p = document.getElementById(pid);
+    if (p) p.style.display = pid === id ? (pid === 'socialmedia-panel-embed' || pid === 'ziele-panel-embed' ? 'block' : 'flex') : 'none';
+  });
+  document.getElementById('content').style.visibility = id ? 'hidden' : '';
+  document.body.style.overflow = id ? 'hidden' : '';
+}
+function markPage(page, title) {
   currentPage = page;
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === page));
-  document.getElementById('pageTitle').textContent = pages[page].title;
-  closeSidebar();
-  pages[page].render();
+  const nav = pages[page]?.nav || page;
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === nav));
+  document.getElementById('pageTitle').textContent = title;
 }
 
-// ── Notizen-Overlay – nutzt eingebettetes Panel (notes.html ist direkt in tracker.html) ──
-// Hinweis: Die eigentliche, vollständige Implementierung (inkl. Lazy-Init der
-// Notizen-Daten und Slide-Animation) wird am Ende von tracker.html als
-// window.openNotesOverlay registriert. Diese lokale Funktion dient nur als
-// Fallback, falls dieses Skript aus irgendeinem Grund fehlen sollte.
-function openNotesOverlay() {
-  const panel = document.getElementById('notes-panel-embed');
-  if (!panel) return;
-  panel.style.display = 'flex';
-  panel.classList.add('panel-visible');
-  document.body.style.overflow = 'hidden';
+function navigate(page, fromHistory = false) {
+  const p = pages[page];
+  if (!p) return;
+  const same = currentPage === page;
+  markPage(page, p.title);
   closeSidebar();
-  if (window._initNotesPanel) window._initNotesPanel();
-
-  // Zurück-Button verkabeln
-  const backBtn = document.getElementById('notes-panel-back');
-  if (backBtn) {
-    backBtn.onclick = function() {
-      panel.classList.remove('panel-visible');
-      panel.style.display = 'none';
-      document.body.style.overflow = '';
-      openSidebar();
-    };
-  }
+  showPanel(p.panel || null);
+  if (!(same && p.panel)) p.render();
+  if (!p.panel) window.scrollTo(0, 0);
+  // Zurück-Taste des Browsers und Neuladen führen in den richtigen Bereich
+  if (!fromHistory && location.hash !== '#' + page) history.pushState({ page }, '', '#' + page);
 }
+window.addEventListener('popstate', () => {
+  if (auth.currentUser?.email !== ALLOWED_EMAIL) return;
+  const page = location.hash.slice(1);
+  navigate(pages[page] ? page : 'dashboard', true);
+});
+window.openNotesOverlay  = () => navigate('notes');
+window.closeNotesOverlay = () => navigate('dashboard');
 
 document.querySelectorAll('.nav-item').forEach(n => {
   n.addEventListener('click', e => {
     e.preventDefault();
     // Auth-Check für alle Links
     if (!auth.currentUser || auth.currentUser.email !== ALLOWED_EMAIL) return;
-    // Notizen-Link → Overlay statt externer Seite
-    if (n.classList.contains('nav-external')) {
-      (window.openNotesOverlay || openNotesOverlay)();
-      return;
-    }
     navigate(n.dataset.page);
   });
 });
@@ -239,10 +307,10 @@ window.closeSidebar = closeSidebar;
 // ============================================================
 function renderDashboard() {
   const total = contacts.length;
-  const neu = contacts.filter(c => c.status === 'neu').length;
-  const termin = contacts.filter(c => c.status === 'termin').length;
-  const abgeschlossen = contacts.filter(c => c.status === 'abgeschlossen').length;
-  const abgesagt = contacts.filter(c => c.status === 'abgesagt').length;
+  const neu = contacts.filter(c => String(c.status || '').toLowerCase().trim() === 'neu').length;
+  const termin = contacts.filter(c => String(c.status || '').toLowerCase().trim() === 'termin').length;
+  const abgeschlossen = contacts.filter(c => String(c.status || '').toLowerCase().trim() === 'abgeschlossen').length;
+  const abgesagt = contacts.filter(c => String(c.status || '').toLowerCase().trim() === 'abgesagt').length;
 
   const recent = [...contacts].slice(0, 5);
 
@@ -255,37 +323,8 @@ function renderDashboard() {
       <div class="stat-card red"><div class="stat-label">Abgesagt</div><div class="stat-value">${abgesagt}</div><div class="stat-sub">Verloren</div></div>
     </div>
 
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <h2 style="font-size:15px;font-weight:600;">Letzte Kontakte</h2>
-      <button class="btn-ghost" style="font-size:13px;padding:6px 12px;" onclick="navigate('contacts')">Alle anzeigen</button>
-    </div>
-
-    ${recent.length === 0 ? `<div class="empty-state"><i class="ti ti-users"></i><p>Noch keine Kontakte. Lege deinen ersten an!</p></div>` : `
-    <div class="contacts-table-wrap">
-      <table class="contacts-table">
-        <thead><tr><th>Name</th><th>Telefon</th><th>Status</th><th>Thema</th><th></th></tr></thead>
-        <tbody>
-          ${recent.map(c => `
-            <tr>
-              <td><div class="contact-name">${c.vorname} ${c.nachname}</div><div class="contact-sub">${c.ort || ''}</div></td>
-              <td><a class="call-btn" href="tel:${c.telefon}"><i class="ti ti-phone"></i>${c.telefon || '—'}</a></td>
-              <td>${statusBadge(c.status)}</td>
-              <td style="color:var(--text2);font-size:13px;">${c.thema || '—'}</td>
-              <td><button class="btn-icon" onclick="showContact('${c.id}')"><i class="ti ti-eye"></i></button></td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    </div>`}
-
-    <div style="margin-top:24px;display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <h2 style="font-size:15px;font-weight:600;">Anrufe diese Woche</h2>
-      <button class="btn-ghost" style="font-size:13px;padding:6px 12px;" onclick="navigate('calendar')">Wochenplan öffnen</button>
-    </div>
-    ${renderCalendarMini()}
-
     <!-- ── GESCHÄFTLICHE TERMINANFRAGEN ──────────────────────── -->
-    <div style="margin-top:32px;">
+    <div style="margin-top:0;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
         <div style="display:flex;align-items:center;gap:10px;">
           <h2 style="font-size:15px;font-weight:600;">Terminanfragen (Mandanten)</h2>
@@ -316,6 +355,36 @@ function renderDashboard() {
       </div>
       <div id="privateInboxContainer">${renderPrivateInboxHTML()}</div>
     </div>
+    <div style="margin-top:36px;"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <h2 style="font-size:15px;font-weight:600;">Letzte Kontakte</h2>
+      <button class="btn-ghost" style="font-size:13px;padding:6px 12px;" onclick="navigate('contacts')">Alle anzeigen</button>
+    </div>
+
+    ${recent.length === 0 ? `<div class="empty-state"><i class="ti ti-users"></i><p>Noch keine Kontakte. Lege deinen ersten an!</p></div>` : `
+    <div class="contacts-table-wrap">
+      <table class="contacts-table">
+        <thead><tr><th>Name</th><th>Telefon</th><th>Status</th><th>Thema</th><th></th></tr></thead>
+        <tbody>
+          ${recent.map(c => `
+            <tr>
+              <td><div class="contact-name">${esc(c.vorname)} ${esc(c.nachname)}</div><div class="contact-sub">${esc(c.ort || '')}</div></td>
+              <td><a class="call-btn" href="tel:${esc(c.telefon)}"><i class="ti ti-phone"></i>${esc(c.telefon || '—')}</a></td>
+              <td>${statusBadge(c.status)}</td>
+              <td style="color:var(--text2);font-size:13px;">${esc(c.thema || '—')}</td>
+              <td><button class="btn-icon" onclick="showContact('${c.id}')"><i class="ti ti-eye"></i></button></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>`}
+
+    <div style="margin-top:24px;display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <h2 style="font-size:15px;font-weight:600;">Anrufe diese Woche</h2>
+      <button class="btn-ghost" style="font-size:13px;padding:6px 12px;" onclick="navigate('calendar')">Wochenplan öffnen</button>
+    </div>
+    ${renderCalendarMini()}
+
   `;
 }
 
@@ -364,11 +433,11 @@ function renderStaffInboxHTML() {
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
         <div>
           <div style="font-size:15px;font-weight:700;color:var(--text);">
-            👥 ${slot.vorname || ''} ${slot.nachname || ''}
+            👥 ${esc(slot.vorname || '')} ${esc(slot.nachname || '')}
           </div>
           <div style="font-size:12px;color:var(--text3);margin-top:3px;">
             <i class="ti ti-users" style="font-size:11px;color:#8b5cf6;"></i>
-            Mitarbeiter-Termin · ${slot.apptType || 'Terminart unbekannt'}
+            Mitarbeiter-Termin · ${esc(slot.apptType || 'Terminart unbekannt')}
           </div>
         </div>
         <span style="background:rgba(139,92,246,0.15);color:#8b5cf6;border-radius:8px;
@@ -379,8 +448,8 @@ function renderStaffInboxHTML() {
       <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text2);margin-bottom:10px;">
         <span><i class="ti ti-calendar-event" style="font-size:12px;margin-right:4px;color:#8b5cf6;"></i>${datum}</span>
         <span><i class="ti ti-clock" style="font-size:12px;margin-right:4px;color:#8b5cf6;"></i>${von} – ${bis} Uhr (${durLabel})</span>
-        ${slot.email ? `<span><i class="ti ti-mail" style="font-size:12px;margin-right:4px;"></i>${slot.email}</span>` : ''}
-        ${slot.telefon ? `<span><i class="ti ti-phone" style="font-size:12px;margin-right:4px;"></i>${slot.telefon}</span>` : ''}
+        ${slot.email ? `<span><i class="ti ti-mail" style="font-size:12px;margin-right:4px;"></i>${esc(slot.email)}</span>` : ''}
+        ${slot.telefon ? `<span><i class="ti ti-phone" style="font-size:12px;margin-right:4px;"></i>${esc(slot.telefon)}</span>` : ''}
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button onclick="confirmBusinessSlot('${slot.id}')"
@@ -440,11 +509,11 @@ function renderBusinessInboxHTML() {
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
         <div>
           <div style="font-size:15px;font-weight:700;color:var(--text);">
-            ${slot.vorname || ''} ${slot.nachname || ''}
+            ${esc(slot.vorname || '')} ${esc(slot.nachname || '')}
           </div>
           <div style="font-size:12px;color:var(--text3);margin-top:3px;">
             <i class="ti ti-briefcase" style="font-size:11px;color:var(--purple);"></i>
-            Mandant · ${slot.apptType || slot.thema || 'Terminart unbekannt'}
+            Mandant · ${esc(slot.apptType || slot.thema || 'Terminart unbekannt')}
           </div>
         </div>
         <span style="background:rgba(99,102,241,0.15);color:var(--purple);border-radius:8px;
@@ -456,9 +525,9 @@ function renderBusinessInboxHTML() {
       <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text2);margin-bottom:12px;">
         <span><i class="ti ti-calendar-event" style="font-size:12px;margin-right:4px;color:var(--purple);"></i>${datum}</span>
         <span><i class="ti ti-clock" style="font-size:12px;margin-right:4px;color:var(--purple);"></i>${von} – ${bis} Uhr (${durLabel})</span>
-        ${slot.telefon ? `<span><i class="ti ti-phone" style="font-size:12px;margin-right:4px;"></i>${slot.telefon}</span>` : ''}
-        ${slot.email ? `<span><i class="ti ti-mail" style="font-size:12px;margin-right:4px;"></i>${slot.email}</span>` : ''}
-        ${slot.notizen ? `<span style="color:var(--text3);font-style:italic;">${slot.notizen}</span>` : ''}
+        ${slot.telefon ? `<span><i class="ti ti-phone" style="font-size:12px;margin-right:4px;"></i>${esc(slot.telefon)}</span>` : ''}
+        ${slot.email ? `<span><i class="ti ti-mail" style="font-size:12px;margin-right:4px;"></i>${esc(slot.email)}</span>` : ''}
+        ${slot.notizen ? `<span style="color:var(--text3);font-style:italic;">${esc(slot.notizen)}</span>` : ''}
       </div>
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -520,11 +589,11 @@ function renderPrivateInboxHTML() {
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
         <div>
           <div style="font-size:15px;font-weight:700;color:var(--text);">
-            ${slot.vorname || ''} ${slot.nachname || ''}
+            ${esc(slot.vorname || '')} ${esc(slot.nachname || '')}
           </div>
           <div style="font-size:12px;color:var(--text3);margin-top:3px;">
             <i class="ti ti-lock" style="font-size:11px;color:var(--amber);"></i>
-            Privater Termin · ${slot.apptType || slot.thema || 'Aktivität unbekannt'}
+            Privater Termin · ${esc(slot.apptType || slot.thema || 'Aktivität unbekannt')}
           </div>
         </div>
         <span style="background:rgba(245,158,11,0.15);color:var(--amber);border-radius:8px;
@@ -537,8 +606,8 @@ function renderPrivateInboxHTML() {
       <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text2);margin-bottom:12px;">
         <span><i class="ti ti-calendar-event" style="font-size:12px;margin-right:4px;color:var(--amber);"></i>${datum}</span>
         <span><i class="ti ti-clock" style="font-size:12px;margin-right:4px;color:var(--amber);"></i>${von} – ${bis} Uhr (${durLabel})</span>
-        ${slot.telefon ? `<span><i class="ti ti-phone" style="font-size:12px;margin-right:4px;"></i>${slot.telefon}</span>` : ''}
-        ${slot.notizen ? `<span style="color:var(--text3);font-style:italic;">${slot.notizen}</span>` : ''}
+        ${slot.telefon ? `<span><i class="ti ti-phone" style="font-size:12px;margin-right:4px;"></i>${esc(slot.telefon)}</span>` : ''}
+        ${slot.notizen ? `<span style="color:var(--text3);font-style:italic;">${esc(slot.notizen)}</span>` : ''}
       </div>
 
       <!-- Action buttons -->
@@ -583,7 +652,7 @@ function renderCalendarMini() {
     const name = contact ? `${contact.vorname} ${contact.nachname}` : 'Unbekannt';
     return `<div class="call-slot ${s.type === 'flex' ? 'flex' : ''}" style="display:flex;gap:10px;align-items:center;">
       <i class="ti ti-phone" style="font-size:14px;"></i>
-      <span style="flex:1;font-weight:500;">${name}</span>
+      <span style="flex:1;font-weight:500;">${esc(name)}</span>
       <span style="font-size:11px;opacity:0.7;">${fmtDate(s.datetime)}</span>
       ${s.type === 'flex' ? '<span style="font-size:10px;opacity:0.6;">[Flexibel]</span>' : ''}
     </div>`;
@@ -593,7 +662,10 @@ function renderCalendarMini() {
 // ============================================================
 // CONTACTS PAGE
 // ============================================================
+let _contactFilter = [];
 function renderContacts(filter = '', statusFilter = '', catFilter = '', futureEmpFilter = false) {
+  _contactFilter = [filter, statusFilter, catFilter, futureEmpFilter];
+  const suche = document.activeElement?.id === 'searchInput' ? document.activeElement.selectionStart : null;
   const s = JSON.parse(localStorage.getItem('crmSettings') || '{}');
   const labels = {
     mandant:            s.catLabelMandant            || 'Mandant',
@@ -658,11 +730,11 @@ function renderContacts(filter = '', statusFilter = '', catFilter = '', futureEm
     <div class="contacts-header">
       <div class="search-box">
         <i class="ti ti-search"></i>
-        <input type="text" id="searchInput" placeholder="Suchen nach Name, Telefon, E-Mail, Quelle, Kategorie..." value="${filter}" />
+        <input type="text" id="searchInput" placeholder="Suchen nach Name, Telefon, E-Mail, Quelle, Kategorie..." value="${esc(filter)}" />
       </div>
       <select class="filter-select" id="statusFilter">
         <option value="">Alle Status</option>
-        ${[...new Set(contacts.map(c => c.status).filter(Boolean))].map(st => `<option value="${st}" ${statusFilter===st?'selected':''}>${st}</option>`).join('')}
+        ${[...new Set(contacts.map(c => c.status).filter(Boolean))].map(st => `<option value="${esc(st)}" ${statusFilter===st?'selected':''}>${esc(st)}</option>`).join('')}
       </select>
       <button class="btn-primary" onclick="openContactModal()"><i class="ti ti-plus"></i> Neu</button>
     </div>
@@ -672,7 +744,7 @@ function renderContacts(filter = '', statusFilter = '', catFilter = '', futureEm
       <button onclick="renderContacts(document.getElementById('searchInput')?.value||'',document.getElementById('statusFilter')?.value||'','',${futureEmpFilter})"
         style="font-size:13px;padding:6px 14px;border-radius:20px;cursor:pointer;transition:all .15s;
         border:1.5px solid ${!catFilter?'var(--accent)':'var(--border2)'};
-        background:${!catFilter?'rgba(59,130,246,0.12)':'transparent'};
+        background:${!catFilter?'rgba(214,181,102,0.12)':'transparent'};
         color:${!catFilter?'var(--accent)':'var(--text2)'};
         font-weight:${!catFilter?'600':'400'};">
         Alle <span style="font-size:11px;opacity:.7;">(${contacts.length})</span>
@@ -709,12 +781,12 @@ function renderContacts(filter = '', statusFilter = '', catFilter = '', futureEm
               ${filtered.map(c => `
               <tr>
                 <td>
-                  <div class="contact-name">${c.vorname} ${c.nachname}${c.futureEmployee ? ' <span title="Potenzielle/r Mitarbeiter:in" style="font-size:12px;">⭐</span>' : ''}</div>
-                  <div class="contact-sub">${c.ort || ''}</div>
+                  <div class="contact-name">${esc(c.vorname)} ${esc(c.nachname)}${c.futureEmployee ? ' <span title="Potenzielle/r Mitarbeiter:in" style="font-size:12px;">⭐</span>' : ''}</div>
+                  <div class="contact-sub">${esc(c.ort || '')}</div>
                 </td>
-                <td><a class="call-btn" href="tel:${c.telefon}"><i class="ti ti-phone"></i>${c.telefon || '—'}</a></td>
-                <td style="font-size:13px;color:var(--text2);">${c.email || '—'}</td>
-                <td style="font-size:13px;color:var(--text2);">${c.thema || '—'}</td>
+                <td><a class="call-btn" href="tel:${esc(c.telefon)}"><i class="ti ti-phone"></i>${esc(c.telefon || '—')}</a></td>
+                <td style="font-size:13px;color:var(--text2);">${esc(c.email || '—')}</td>
+                <td style="font-size:13px;color:var(--text2);">${esc(c.thema || '—')}</td>
                 <td>${statusBadge(c.status)}</td>
                 <td>${catBadge(c.contactCategory)}</td>
                 <td style="display:flex;gap:6px;">
@@ -728,6 +800,10 @@ function renderContacts(filter = '', statusFilter = '', catFilter = '', futureEm
         </div>`}
   `;
 
+  if (suche !== null) {
+    const feld = document.getElementById('searchInput');
+    feld.focus(); feld.setSelectionRange(suche, suche);
+  }
   document.getElementById('searchInput').addEventListener('input', e => renderContacts(e.target.value, document.getElementById('statusFilter').value, catFilter, futureEmpFilter));
   document.getElementById('statusFilter').addEventListener('change', e => renderContacts(document.getElementById('searchInput').value, e.target.value, catFilter, futureEmpFilter));
 }
@@ -738,22 +814,25 @@ window.renderContacts = renderContacts;
 // CONTACT DETAIL
 // ============================================================
 window.showContact = function(id) {
-  currentContactId = id;
   const c = contacts.find(x => x.id === id);
   if (!c) return;
+  currentContactId = id;
+  showPanel(null);
+  markPage('contact', 'Kontakt');
+  document.querySelector('.nav-item[data-page="contacts"]')?.classList.add('active');
 
   const history = (c.history || []).sort((a,b) => new Date(b.datetime) - new Date(a.datetime));
 
   document.getElementById('content').innerHTML = `
-    <button class="back-btn" onclick="navigate('contacts')"><i class="ti ti-arrow-left"></i> Zurück</button>
+    <button class="back-btn" onclick="navigate('contacts')" aria-label="Zurück zu den Kontakten"><i class="ti ti-arrow-left"></i> Zurück</button>
 
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
       <div>
-        <h2 style="font-size:20px;font-weight:600;">${c.vorname} ${c.nachname}${c.futureEmployee ? ' <span title="Potenzielle/r Mitarbeiter:in" style="font-size:16px;">⭐</span>' : ''}</h2>
+        <h2 style="font-size:20px;font-weight:600;">${esc(c.vorname)} ${esc(c.nachname)}${c.futureEmployee ? ' <span title="Potenzielle/r Mitarbeiter:in" style="font-size:16px;">⭐</span>' : ''}</h2>
         <div style="margin-top:4px;">${statusBadge(c.status)}</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a class="call-btn" href="tel:${c.telefon}"><i class="ti ti-phone"></i> Anrufen</a>
+        <a class="call-btn" href="tel:${esc(c.telefon)}"><i class="ti ti-phone"></i> Anrufen</a>
         <button class="btn-ghost" onclick="addHistoryEntry('${c.id}')"><i class="ti ti-history"></i> Eintrag</button>
         <button class="btn-ghost" onclick="openContactModal('${c.id}')"><i class="ti ti-edit"></i> Bearbeiten</button>
         <button class="btn-ghost" onclick="openScheduleForContactModal('${c.id}')"><i class="ti ti-calendar-plus"></i> Einplanen</button>
@@ -770,12 +849,12 @@ window.showContact = function(id) {
       <div>
         <div class="detail-card" style="margin-bottom:16px;">
           <h3>Kontaktdaten</h3>
-          <div class="detail-row"><span class="detail-key">Telefon</span><span class="detail-val"><a href="tel:${c.telefon}">${c.telefon || '—'}</a></span></div>
-          <div class="detail-row"><span class="detail-key">E-Mail</span><span class="detail-val"><a href="mailto:${c.email}">${c.email || '—'}</a></span></div>
-          <div class="detail-row"><span class="detail-key">Ort</span><span class="detail-val">${c.ort || '—'}</span></div>
-          <div class="detail-row"><span class="detail-key">Thema</span><span class="detail-val">${c.thema || '—'}</span></div>
-          <div class="detail-row"><span class="detail-key">Quelle</span><span class="detail-val">${c.quelle || '—'}</span></div>
-          ${c.absagegrund ? `<div class="detail-row"><span class="detail-key">Absagegrund</span><span class="detail-val" style="color:var(--red)">${c.absagegrund}</span></div>` : ''}
+          <div class="detail-row"><span class="detail-key">Telefon</span><span class="detail-val"><a href="tel:${esc(c.telefon)}">${esc(c.telefon || '—')}</a></span></div>
+          <div class="detail-row"><span class="detail-key">E-Mail</span><span class="detail-val"><a href="mailto:${esc(c.email)}">${esc(c.email || '—')}</a></span></div>
+          <div class="detail-row"><span class="detail-key">Ort</span><span class="detail-val">${esc(c.ort || '—')}</span></div>
+          <div class="detail-row"><span class="detail-key">Thema</span><span class="detail-val">${esc(c.thema || '—')}</span></div>
+          <div class="detail-row"><span class="detail-key">Quelle</span><span class="detail-val">${esc(c.quelle || '—')}</span></div>
+          ${c.absagegrund ? `<div class="detail-row"><span class="detail-key">Absagegrund</span><span class="detail-val" style="color:var(--red)">${esc(c.absagegrund)}</span></div>` : ''}
           ${c.wiedervorlage ? `<div class="detail-row"><span class="detail-key" style="color:var(--purple);">📅 Wiedervorlage</span><span class="detail-val" style="color:var(--purple);font-weight:500;">${fmtDate(c.wiedervorlage)}${c.wvType ? ` · ${c.wvType}` : ''}${c.wvNote ? ` – ${c.wvNote}` : ''}</span></div>` : ''}
           <div class="detail-row">
             <span class="detail-key">⭐ Potenz. Mitarbeiter</span>
@@ -789,7 +868,7 @@ window.showContact = function(id) {
         </div>
         ${c.notizen ? `<div class="detail-card">
           <h3>Notizen</h3>
-          <p style="font-size:14px;color:var(--text2);line-height:1.6;">${c.notizen}</p>
+          <p style="font-size:14px;color:var(--text2);line-height:1.6;">${esc(c.notizen)}</p>
         </div>` : ''}
       </div>
 
@@ -802,12 +881,12 @@ window.showContact = function(id) {
           ${history.length === 0 ? `<p style="color:var(--text3);font-size:14px;">Noch kein Verlauf.</p>` : `
           <div class="history-list">
             ${history.map(h => `
-              <div class="history-item type-${h.type}">
+              <div class="history-item type-${esc(h.type)}">
                 <div class="history-meta">
-                  <span class="history-type">${h.type === 'anruf' ? '📞' : h.type === 'email' ? '📧' : h.type === 'termin' ? '📅' : h.type === 'whatsapp' ? '💬' : '📝'} ${h.type.charAt(0).toUpperCase()+h.type.slice(1)}</span>
+                  <span class="history-type">${h.type === 'anruf' ? '📞' : h.type === 'email' ? '📧' : h.type === 'termin' ? '📅' : h.type === 'whatsapp' ? '💬' : '📝'} ${esc(String(h.type||'').charAt(0).toUpperCase()+String(h.type||'').slice(1))}</span>
                   <span class="history-date">${fmtDate(h.datetime)}</span>
                 </div>
-                <div class="history-note">${h.note || ''}</div>
+                <div class="history-note">${esc(h.note || '')}</div>
                 ${h.followup ? `<div class="history-followup"><i class="ti ti-calendar-event"></i> Folgetermin: ${fmtDate(h.followup)}</div>` : ''}
               </div>
             `).join('')}
@@ -973,8 +1052,8 @@ window.openScheduleForContactModal = function(contactId) {
           ${(contact.vorname?.[0]||'?').toUpperCase()}
         </div>
         <div>
-          <div style="font-weight:600;font-size:14px;">${contact.vorname} ${contact.nachname}</div>
-          ${contact.telefon ? `<div style="font-size:12px;color:var(--text3);">${contact.telefon}</div>` : ''}
+          <div style="font-weight:600;font-size:14px;">${esc(contact.vorname)} ${esc(contact.nachname)}</div>
+          ${contact.telefon ? `<div style="font-size:12px;color:var(--text3);">${esc(contact.telefon)}</div>` : ''}
         </div>
       </div>
 
@@ -1303,8 +1382,8 @@ window.openContactModal = function(id = null) {
   // Erste Option ist leer – Terminart wird freigelassen wenn unklar
   typeSel.innerHTML = `<option value="">— Terminart —</option>` +
     apptTypes.map(t =>
-      `<option value="${t.name}" data-color="${t.color}" data-duration="${t.duration}" style="color:${t.color};">` +
-      `${t.name} (${t.duration} Min.)</option>`
+      `<option value="${esc(t.name)}" data-color="${t.color}" data-duration="${t.duration}" style="color:${t.color};">` +
+      `${esc(t.name)} (${t.duration} Min.)</option>`
     ).join('');
   // Nur wenn eine gespeicherte Terminart vorhanden ist, wird sie wiederhergestellt
   if (c?.wvType && apptTypes.some(t => t.name === c.wvType)) typeSel.value = c.wvType;
@@ -1359,6 +1438,15 @@ document.getElementById('saveContact').addEventListener('click', async () => {
   };
 
   if (!data.vorname || !data.nachname) { toast('Bitte Vor- und Nachname eingeben.', 'error'); return; }
+
+  // Kein zweiter Kontakt für dieselbe Person
+  const doppelt = findDuplicate(data, editingContactId);
+  if (doppelt && !editingContactId) {
+    document.getElementById('contactModal').classList.remove('open');
+    toast(`Diesen Kontakt gibt es schon: ${doppelt.vorname} ${doppelt.nachname}. Ich habe ihn geöffnet.`, 'error');
+    showContact(doppelt.id);
+    return;
+  }
 
   // Pflichtfeld: Wenn ein Datum gesetzt ist, muss auch eine Terminart gewaehlt werden
   if (data.wiedervorlage && !wvType) {
@@ -2250,9 +2338,9 @@ function renderCalendar() {
         const lbl = w === -1 ? '← Letzte Woche' : w === 0 ? 'Diese Woche' : w === 1 ? 'Nächste Woche' : 'Übernächste Woche';
         return `<button onclick="setCalWeekOffset(${w})"
           style="font-size:13px;padding:7px 16px;border-radius:20px;border:1.5px solid ${active?'var(--accent)':'var(--border2)'};
-          background:${active?'rgba(59,130,246,0.15)':'var(--surface)'};color:${active?'var(--accent)':'var(--text2)'};
+          background:${active?'rgba(214,181,102,0.15)':'var(--surface)'};color:${active?'var(--accent)':'var(--text2)'};
           cursor:pointer;transition:all .15s;font-weight:${active?'600':'400'};
-          box-shadow:${active?'0 0 0 3px rgba(59,130,246,0.15)':'none'};">${lbl}</button>`;
+          box-shadow:${active?'0 0 0 3px rgba(214,181,102,0.15)':'none'};">${lbl}</button>`;
       }).join('')}
       ${calWeekOffset !== 0 ? `<button onclick="calGoToday()" style="font-size:13px;padding:7px 16px;border-radius:20px;border:1.5px solid var(--border2);background:var(--surface);color:var(--text2);cursor:pointer;margin-left:auto;"><i class="ti ti-calendar-event"></i> Heute</button>` : ''}
     </div>
@@ -2275,7 +2363,7 @@ function renderCalendar() {
           <div style="
             position:sticky;top:0;z-index:10;
             height:${HEADER_HEIGHT}px;
-            background:${isToday ? 'rgba(59,130,246,0.1)' : 'var(--bg)'};
+            background:${isToday ? 'rgba(214,181,102,0.1)' : 'var(--bg)'};
             border-bottom:2px solid ${isToday ? 'var(--accent)' : 'var(--border)'};
             border-left:1px solid var(--border);
             padding:10px 10px 8px;
@@ -2300,11 +2388,11 @@ function renderCalendar() {
             min-height:24px;padding:2px 4px;display:flex;flex-direction:column;gap:2px;
           ">${allDayHere.map(e => {
             const color = e.calendarLabel === 'Kalender 2' ? '#10b981' : '#f97316';
-            return `<div title="${e.title}" onclick="window.open('${e.htmlLink||''}','_blank')" style="
+            return `<div title="${esc(e.title)}" onclick="window.open('${esc(e.htmlLink||'')}','_blank')" style="
               background:${color}33;border-left:3px solid ${color};border-radius:4px;
               padding:1px 5px;font-size:10px;font-weight:600;color:${color};
               cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-            ">${e.title}</div>`;
+            ">${esc(e.title)}</div>`;
           }).join('')}</div>`;
         }).join('')}
 
@@ -2357,7 +2445,7 @@ function renderCalendar() {
             let cellBg = 'transparent';
             if (isUnavailable || isBlocked) cellBg = 'rgba(0,0,0,0.03)';
             else if (inBreak) cellBg = 'rgba(245,158,11,0.07)';
-            else if (inWorkHours) cellBg = isToday ? 'rgba(59,130,246,0.03)' : 'rgba(255,255,255,0.01)';
+            else if (inWorkHours) cellBg = isToday ? 'rgba(214,181,102,0.03)' : 'rgba(255,255,255,0.01)';
 
             const clickIso = (() => {
               const dd = new Date(d);
@@ -2420,7 +2508,7 @@ function renderCalendar() {
                 const endSuffix = continuesNext ? ' →' : '';
 
                 return `
-                <div title="${e.title} (${e.calendarLabel})" style="
+                <div title="${esc(e.title)} (${esc(e.calendarLabel)})" style="
                   position:absolute;
                   top:${offsetPx + 2}px;
                   left:3px;right:3px;
@@ -2436,13 +2524,13 @@ function renderCalendar() {
                   box-shadow:0 1px 4px rgba(0,0,0,0.1);
                   transition:opacity .15s;
                 " onmouseover="this.style.opacity='.8';this.querySelector('.gcal-del')&&(this.querySelector('.gcal-del').style.display='flex')" onmouseout="this.style.opacity='1';this.querySelector('.gcal-del')&&(this.querySelector('.gcal-del').style.display='none')">
-                  <div onclick="window.open('${e.htmlLink||''}','_blank')" style="min-width:0;">
+                  <div onclick="window.open('${esc(e.htmlLink||'')}','_blank')" style="min-width:0;">
                     <div style="font-size:10px;font-weight:600;color:${gcalColor};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                      ${timeLabel}${endSuffix} · ${e.calendarLabel}
+                      ${timeLabel}${endSuffix} · ${esc(e.calendarLabel)}
                     </div>
-                    <div style="font-size:11px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;margin-top:1px;">${e.title}</div>
+                    <div style="font-size:11px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;margin-top:1px;">${esc(e.title)}</div>
                   </div>
-                  <button class="gcal-del" onclick="event.stopPropagation();deleteGCalEventDirect('${e.id}','${e.calendarId}','${e.calendarLabel}')" style="
+                  <button class="gcal-del" onclick="event.stopPropagation();deleteGCalEventDirect('${e.id}','${e.calendarId}','${esc(e.calendarLabel)}')" style="
                     display:none;position:absolute;top:3px;right:3px;
                     background:rgba(239,68,68,0.15);border:none;border-radius:4px;
                     color:#ef4444;cursor:pointer;padding:2px 5px;font-size:12px;
@@ -2468,7 +2556,7 @@ function renderCalendar() {
                 const heightPx = slotCount * ROW_HEIGHT - 4;
                 const offsetPx = ((slMin - slotMin) / 30) * ROW_HEIGHT;
                 return `
-                <div title="${sl.note || name}${isPrivate ? ' (Privat)' : ''}" style="
+                <div title="${esc(sl.note || name)}${isPrivate ? ' (Privat)' : ''}" style="
                   position:absolute;
                   top:${offsetPx + 2}px;
                   left:3px;right:3px;
@@ -2486,10 +2574,10 @@ function renderCalendar() {
                 " onmouseover="this.style.opacity='.85';${!isPrivate ? `this.querySelector('.slot-del')&&(this.querySelector('.slot-del').style.display='flex')` : ''}" onmouseout="this.style.opacity='1';${!isPrivate ? `this.querySelector('.slot-del')&&(this.querySelector('.slot-del').style.display='none')` : ''}">
                   <div ${!isPrivate ? `onclick="showContact('${sl.contactId||''}')"` : ''} style="min-width:0;">
                     <div style="font-size:11px;font-weight:700;color:${color};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                      ${isPrivate ? '🔒 ' : isStaff ? '👥 ' : ''}${new Date(sl.datetime).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}${sl.apptType ? ' · ' + sl.apptType : ''}
+                      ${isPrivate ? '🔒 ' : isStaff ? '👥 ' : ''}${new Date(sl.datetime).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}${sl.apptType ? ' · ' + esc(sl.apptType) : ''}
                     </div>
                     <div style="font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;margin-top:1px;">
-                      ${name}${isStaff && (sl.status==='anfrage'||sl.type==='anfrage') ? ' <span style=\"font-size:10px;color:#8b5cf6;opacity:0.85;\">(Anfrage)</span>' : ''}
+                      ${esc(name)}${isStaff && (sl.status==='anfrage'||sl.type==='anfrage') ? ' <span style=\"font-size:10px;color:#8b5cf6;opacity:0.85;\">(Anfrage)</span>' : ''}
                     </div>
                   </div>
                   ${!isPrivate ? `<button class="slot-del" onclick="event.stopPropagation();deleteCallSlot('${sl.id}')" style="
@@ -2512,7 +2600,7 @@ function renderCalendar() {
                 const heightPx = slotCount * ROW_HEIGHT - 4;
                 const offsetPx = ((slMin - slotMin) / 30) * ROW_HEIGHT;
                 return `
-                <div title="🔒 ${name}${sl.apptType ? ' · ' + sl.apptType : ''}${isAnfrage ? ' (Anfrage)' : ''}" style="
+                <div title="🔒 ${esc(name)}${sl.apptType ? ' · ' + esc(sl.apptType) : ''}${isAnfrage ? ' (Anfrage)' : ''}" style="
                   position:absolute;
                   top:${offsetPx + 2}px;
                   left:3px;right:3px;
@@ -2529,10 +2617,10 @@ function renderCalendar() {
                 " onmouseover="this.style.opacity='.85';this.querySelector('.priv-slot-del')&&(this.querySelector('.priv-slot-del').style.display='flex')" onmouseout="this.style.opacity='1';this.querySelector('.priv-slot-del')&&(this.querySelector('.priv-slot-del').style.display='none')">
                   <div style="min-width:0;">
                     <div style="font-size:11px;font-weight:700;color:${color};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                      🔒 ${new Date(sl.datetime).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}${sl.apptType ? ' · ' + sl.apptType : ''}
+                      🔒 ${new Date(sl.datetime).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}${sl.apptType ? ' · ' + esc(sl.apptType) : ''}
                     </div>
                     <div style="font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;margin-top:1px;">
-                      ${name}${isAnfrage ? ' <span style="font-size:10px;color:var(--amber);opacity:0.8;">(Anfrage)</span>' : ''}
+                      ${esc(name)}${isAnfrage ? ' <span style="font-size:10px;color:var(--amber);opacity:0.8;">(Anfrage)</span>' : ''}
                     </div>
                   </div>
                   <button class="priv-slot-del" onclick="event.stopPropagation();deletePrivateSlotFromCal('${sl.id}')" style="
@@ -2768,10 +2856,10 @@ function _csBuildSummary() {
   const {y, m, d} = _csSelectedDate;
   const dateStr = new Date(y, m, d).toLocaleDateString('de-DE', {weekday:'long', day:'2-digit', month:'long', year:'numeric'});
   const contact = contacts.find(c => c.id === document.getElementById('cs_contact').value);
-  const name = contact ? `${contact.vorname} ${contact.nachname}` : '—';
+  const name = contact ? `${esc(contact.vorname)} ${esc(contact.nachname)}` : '—';
   document.getElementById('cs_summary').innerHTML = `
     <div style="display:flex;flex-direction:column;gap:6px;">
-      <div style="display:flex;gap:8px;"><span style="color:var(--text3);min-width:90px;font-size:13px;">Kontakt</span><span style="font-weight:500;">${name}</span></div>
+      <div style="display:flex;gap:8px;"><span style="color:var(--text3);min-width:90px;font-size:13px;">Kontakt</span><span style="font-weight:500;">${esc(name)}</span></div>
       <div style="display:flex;gap:8px;"><span style="color:var(--text3);min-width:90px;font-size:13px;">Terminart</span><span style="font-weight:500;color:${_csSelectedAppt.color}">${_csSelectedAppt.name} · ${_csSelectedAppt.duration} Min.</span></div>
       <div style="display:flex;gap:8px;"><span style="color:var(--text3);min-width:90px;font-size:13px;">Datum</span><span style="font-weight:500;">${dateStr}</span></div>
       <div style="display:flex;gap:8px;"><span style="color:var(--text3);min-width:90px;font-size:13px;">Uhrzeit</span><span style="font-weight:500;">${_csSelectedTime} Uhr</span></div>
@@ -2890,7 +2978,7 @@ window.openCallSlotModal = function(preContactId = null) {
 
   // Populate contact dropdown
   const sel = document.getElementById('cs_contact');
-  sel.innerHTML = contacts.map(c => `<option value="${c.id}" ${c.id === preContactId ? 'selected' : ''}>${c.vorname} ${c.nachname}</option>`).join('');
+  sel.innerHTML = contacts.map(c => `<option value="${c.id}" ${c.id === preContactId ? 'selected' : ''}>${esc(c.vorname)} ${esc(c.nachname)}</option>`).join('');
 
   // Build appt type pills
   const pillWrap = document.getElementById('cs_appttype_pills');
@@ -2899,7 +2987,7 @@ window.openCallSlotModal = function(preContactId = null) {
     const pill = document.createElement('div');
     pill.className = 'cs-appt-pill';
     pill.style.color = t.color;
-    pill.innerHTML = `<span style="width:9px;height:9px;border-radius:3px;background:${t.color};display:inline-block;flex-shrink:0;"></span><span>${t.name}</span><span style="font-size:11px;opacity:.65;">· ${t.duration} Min.</span>`;
+    pill.innerHTML = `<span style="width:9px;height:9px;border-radius:3px;background:${t.color};display:inline-block;flex-shrink:0;"></span><span>${esc(t.name)}</span><span style="font-size:11px;opacity:.65;">· ${t.duration} Min.</span>`;
     pill.addEventListener('click', () => {
       document.querySelectorAll('.cs-appt-pill').forEach(p => p.classList.remove('selected'));
       pill.classList.add('selected');
@@ -3089,8 +3177,8 @@ function showEmailDialog(contact, slotData) {
         </div>
       ` : `
         <div style="font-size:13px;color:var(--text2);margin:10px 0 16px;">
-          An: <strong>${contact?.vorname || ''} ${contact?.nachname || ''}</strong>
-          <span style="color:var(--text3);"> · ${contact.email}</span>
+          An: <strong>${esc(contact?.vorname || '')} ${esc(contact?.nachname || '')}</strong>
+          <span style="color:var(--text3);"> · ${esc(contact.email)}</span>
         </div>
       `}
 
@@ -3193,7 +3281,7 @@ async function sendCalendarInviteOnly(contact, slotData) {
   const uhrzeit = dt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
   const subject = `Kalender-Einladung: ${slotData.apptType || 'Termin'} am ${datum}`;
-  const htmlBody = `Hallo ${contact.vorname},<br><br>im Anhang findest du die Kalender-Einladung für unseren Termin am <strong>${datum} um ${uhrzeit} Uhr</strong>.<br><br>${(s.emailSig||'').replace(/\n/g,'<br>')}`;
+  const htmlBody = `Hallo ${esc(contact.vorname)},<br><br>im Anhang findest du die Kalender-Einladung für unseren Termin am <strong>${datum} um ${uhrzeit} Uhr</strong>.<br><br>${(s.emailSig||'').replace(/\n/g,'<br>')}`;
   const icsContent = generateICS(contact, slotData);
 
   const token = await getGmailToken();
@@ -3362,80 +3450,42 @@ window.deleteContact = async function(id) {
 };
 
 // ============================================================
-// EXPORT PAGE
+// EXPORT (Bereich in den Einstellungen)
 // ============================================================
-function renderExport() {
-  const settings = JSON.parse(localStorage.getItem('crmSettings') || '{}');
+const EXPORT_SPALTEN = [['Vorname','vorname'],['Nachname','nachname'],['Telefon','telefon'],['E-Mail','email'],['Ort','ort'],['Thema','thema'],['Quelle','quelle'],['Status','status'],['Notizen','notizen']];
 
-  document.getElementById('content').innerHTML = `
-    <div class="export-section">
-      <h3><i class="ti ti-copy" style="margin-right:6px;"></i>Alle Kontakte kopieren</h3>
-      <p>Kopiert alle Kontakte als tabellarische Daten – einfach in Monday.com einfügen.</p>
-      <button class="btn-primary" id="copyAll"><i class="ti ti-clipboard"></i> In Zwischenablage kopieren</button>
-    </div>
-
-    <div class="export-section">
-      <h3><i class="ti ti-file-text" style="margin-right:6px;"></i>CSV Export</h3>
-      <p>Lädt alle Kontakte als CSV-Datei herunter.</p>
-      <button class="btn-primary" id="downloadCsv"><i class="ti ti-download"></i> CSV herunterladen</button>
-    </div>
-
-    <div class="export-section">
-      <h3><i class="ti ti-brand-monday" style="margin-right:6px;"></i>Monday.com Direktsync</h3>
-      <p>
-        ${settings.mondayKey ? `<span style="color:var(--green)"><i class="ti ti-check-circle"></i> API-Key hinterlegt</span>` : `<span style="color:var(--amber)"><i class="ti ti-alert-circle"></i> Noch kein API-Key – in den Einstellungen hinterlegen</span>`}
+function buildExportSettingsHTML() {
+  return `
+    <div class="settings-section" id="exportSettingsSection">
+      <h3>Export <span style="font-weight:400;font-size:11px;">Kontakte für Monday oder Excel</span></h3>
+      <p style="font-size:13px;color:var(--text2);line-height:1.5;margin-bottom:14px;">
+        Alle <strong id="exportAnzahl">${contacts.length}</strong> Kontakte mit Telefon, E-Mail, Ort, Thema, Quelle, Status und Notizen.
+        Kopiert lassen sie sich in Monday direkt in ein Board einfügen.
       </p>
-      <button class="btn-primary" id="mondaySync" ${!settings.mondayKey ? 'disabled style="opacity:0.5;"' : ''}>
-        <i class="ti ti-refresh"></i> Jetzt zu Monday synchronisieren
-      </button>
-      ${!settings.mondayKey ? `<button class="btn-ghost" style="margin-left:8px;" onclick="navigate('settings')"><i class="ti ti-settings"></i> Einstellungen öffnen</button>` : ''}
-    </div>
-
-    <div class="export-section">
-      <h3>Vorschau (${contacts.length} Kontakte)</h3>
-      <div class="contacts-table-wrap">
-        <table class="contacts-table" style="font-size:13px;">
-          <thead><tr><th>Name</th><th>Telefon</th><th>E-Mail</th><th>Thema</th><th>Status</th><th>Quelle</th><th>Ort</th></tr></thead>
-          <tbody>${contacts.map(c => `<tr>
-            <td>${c.vorname} ${c.nachname}</td>
-            <td>${c.telefon||''}</td><td>${c.email||''}</td>
-            <td>${c.thema||''}</td><td>${c.status||''}</td>
-            <td>${c.quelle||''}</td><td>${c.ort||''}</td>
-          </tr>`).join('')}</tbody>
-        </table>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="btn-ghost" id="copyAll"><i class="ti ti-clipboard"></i> Für Monday kopieren</button>
+        <button type="button" class="btn-ghost" id="downloadCsv"><i class="ti ti-download"></i> CSV-Datei herunterladen</button>
       </div>
-    </div>
-  `;
-
-  document.getElementById('copyAll').addEventListener('click', () => {
-    const header = 'Vorname\tNachname\tTelefon\tE-Mail\tOrt\tThema\tQuelle\tStatus\tNotizen';
-    const rows = contacts.map(c => `${c.vorname}\t${c.nachname}\t${c.telefon||''}\t${c.email||''}\t${c.ort||''}\t${c.thema||''}\t${c.quelle||''}\t${c.status||''}\t${c.notizen||''}`);
-    navigator.clipboard.writeText([header, ...rows].join('\n'));
-    toast('In Zwischenablage kopiert! Jetzt in Monday einfügen.');
-  });
-
-  document.getElementById('downloadCsv').addEventListener('click', () => {
-    const header = 'Vorname,Nachname,Telefon,E-Mail,Ort,Thema,Quelle,Status,Notizen';
-    const rows = contacts.map(c => [c.vorname,c.nachname,c.telefon,c.email,c.ort,c.thema,c.quelle,c.status,c.notizen].map(v => `"${(v||'').replace(/"/g,'""')}"`).join(','));
-    const csv = [header, ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = `leads_${new Date().toISOString().slice(0,10)}.csv`; a.click();
-    toast('CSV wird heruntergeladen.');
-  });
-
-  if (settings.mondayKey) {
-    document.getElementById('mondaySync').addEventListener('click', () => syncToMonday(settings));
-  }
+    </div>`;
 }
 
-async function syncToMonday(settings) {
-  if (!settings.mondayKey || !settings.mondayBoardId) {
-    toast('Bitte API-Key und Board-ID in den Einstellungen hinterlegen.', 'error'); return;
-  }
-  toast('Monday.com Sync wird vorbereitet...');
-  // Monday GraphQL API call – wird aktiviert sobald API-Key hinterlegt
-  // Die Implementierung ist vorbereitet und wartet auf deinen API-Key
+function bindExport() {
+  document.getElementById('copyAll')?.addEventListener('click', async () => {
+    // Zeilenumbrüche und Tabs würden in Monday die Spalten verschieben
+    const zelle = v => String(v || '').replace(/\s*[\t\r\n]+\s*/g, ' ');
+    const text = [EXPORT_SPALTEN.map(x => x[0]), ...contacts.map(c => EXPORT_SPALTEN.map(x => zelle(c[x[1]])))].map(z => z.join('\t')).join('\n');
+    try { await navigator.clipboard.writeText(text); toast(`${contacts.length} Kontakte kopiert. Jetzt in Monday einfügen.`); }
+    catch { toast('Kopieren hat nicht geklappt. Bitte die CSV-Datei nehmen.', 'error'); }
+  });
+  document.getElementById('downloadCsv')?.addEventListener('click', () => {
+    // Fremde Eingaben, die mit = + - @ beginnen, dürfen in Excel nicht als Formel laufen; Telefonnummern bleiben
+    const zelle = v => { v = String(v || ''); if (/^[=@+\-\t]/.test(v) && !/^\+?[\d\s()\/-]+$/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
+    const csv = [EXPORT_SPALTEN.map(x => x[0]), ...contacts.map(c => EXPORT_SPALTEN.map(x => zelle(c[x[1]])))].map(z => z.join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));   // Kennung am Anfang: Umlaute in Excel
+    a.download = `kontakte_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
 }
 
 // ============================================================
@@ -3587,7 +3637,7 @@ Ich freue mich auf unser Gespräch!
       <!-- Terminbestätigung -->
       <div class="settings-subsection">
         <h4>📧 Terminbestätigung
-          <span style="font-weight:400;font-size:11px;color:var(--accent);background:rgba(59,130,246,0.12);padding:2px 8px;border-radius:10px;">1 Tag vor dem Termin</span>
+          <span style="font-weight:400;font-size:11px;color:var(--accent);background:rgba(214,181,102,0.12);padding:2px 8px;border-radius:10px;">1 Tag vor dem Termin</span>
         </h4>
         <p style="font-size:13px;color:var(--text2);margin-bottom:14px;">
           Geht automatisch einen Tag vor dem Termin raus – inklusive .ics-Kalenderdatei im Anhang (Google, Apple, Outlook – der Empfänger klickt einmal drauf und der Termin steht im Kalender).<br/>
@@ -3672,7 +3722,7 @@ Ich freue mich auf unser Gespräch!
     </div>
 
     <!-- ── MOBILITÄT & FAHRZEIT-PRÜFUNG ── -->
-    <div class="settings-section" style="border-left:3px solid #10b981;">
+    <div class="settings-section">
       <h3>🚗 Mobilität & Fahrzeitprüfung</h3>
       <p style="font-size:13px;color:var(--text2);margin-bottom:16px;">
         Das System prüft automatisch, ob du einen neuen Termin nach dem vorherigen
@@ -3772,7 +3822,7 @@ Ich freue mich auf unser Gespräch!
           font-size:11px;font-weight:700;transition:all .2s;margin-right:6px;flex-shrink:0;
         }
         .day-toggle-label.active .day-toggle-dot { background:var(--accent);color:#fff; }
-        .day-toggle-label.active { border-color:rgba(59,130,246,0.4);background:rgba(59,130,246,0.06); }
+        .day-toggle-label.active { border-color:rgba(214,181,102,0.4);background:rgba(214,181,102,0.06); }
       </style>
 
       <div style="display:flex;flex-direction:column;gap:8px;" id="dayConfigContainer">
@@ -3810,29 +3860,29 @@ Ich freue mich auf unser Gespräch!
 
           return `
           <div class="day-avail-row${enabled?'':' disabled'}" data-day-row="${dl.v}"
-            style="background:var(--bg3);border:1px solid ${enabled?'rgba(59,130,246,0.2)':'var(--border)'};
+            style="background:var(--bg3);border:1px solid ${enabled?'rgba(214,181,102,0.2)':'var(--border)'};
             border-radius:12px;padding:14px 16px;">
 
             <!-- Row header: toggle + day name + break toggle -->
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:${enabled?'12':'0'}px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;" class="day-head">
               <label class="day-toggle-label${enabled?' active':''}" id="dtl_${dl.v}">
                 <input type="checkbox" class="avail-day-toggle" data-day="${dl.v}" ${enabled?'checked':''}
                   onchange="window._dayToggle(${dl.v},this.checked)" />
                 <span class="day-toggle-dot">${dl.l.slice(0,2)}</span>
                 <span style="font-size:14px;font-weight:600;">${dl.l}</span>
               </label>
-              ${enabled ? `
-              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--text3);">
+              ${true ? `
+              <label class="day-break-toggle">
                 <input type="checkbox" id="brk_toggle_${dl.v}" ${hasBrk?'checked':''}
                   onchange="window._brkToggle(${dl.v},this.checked)"
-                  style="width:14px;height:14px;accent-color:var(--accent);" />
+                  />
                 Pause
               </label>` : ''}
             </div>
 
             <!-- Time pickers (only if enabled) -->
-            ${enabled ? `
-            <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;">
+            ${true ? `
+            <div class="day-times" style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;">
               <!-- Arbeitszeit -->
               <div>
                 <div class="time-block-label">Von</div>
@@ -3863,22 +3913,6 @@ Ich freue mich auf unser Gespräch!
         }).join('')}
       </div>
 
-      <script>
-        window._dayToggle = function(day, enabled) {
-          const row = document.querySelector('[data-day-row="'+day+'"]');
-          const lbl = document.getElementById('dtl_'+day);
-          if (!row || !lbl) return;
-          row.classList.toggle('disabled', !enabled);
-          lbl.classList.toggle('active', enabled);
-          row.style.borderColor = enabled ? 'rgba(59,130,246,0.2)' : 'var(--border)';
-          // Re-render the row content by toggling the time blocks visibility
-          // Instead of re-render, just navigate to settings page again is handled by save
-        };
-        window._brkToggle = function(day, show) {
-          const blk = document.getElementById('brk_block_'+day);
-          if (blk) blk.style.display = show ? 'flex' : 'none';
-        };
-      </script>
 
       <div class="form-grid" style="margin-top:14px;">
         <div class="field full"><label>Gesperrte Einzeltage (kommagetrennt, z.B. 2025-12-24,2025-12-25)</label>
@@ -4009,7 +4043,7 @@ Ich freue mich auf unser Gespräch!
         <p style="font-size:12px;color:var(--text3);margin-top:10px;">
           ${s.msClientId
             ? `<span style="color:var(--green)"><i class="ti ti-check-circle"></i> Client-ID hinterlegt – E-Mail-Versand aktiv</span>`
-            : `<i class="ti ti-info-circle"></i> Anleitung: <a href="https://portal.azure.com/#blade/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" style="color:var(--accent);">portal.azure.com</a> → App registrations → New registration → Redirect URI: <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;">https://nawin-asuramuni.github.io/Beratung/</code> → API permissions → Mail.Send (Delegated)`}
+            : `<i class="ti ti-info-circle"></i> Anleitung: <a href="https://portal.azure.com/#blade/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" style="color:var(--accent);">portal.azure.com</a> → App registrations → New registration → Redirect URI: <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;">./</code> → API permissions → Mail.Send (Delegated)`}
         </p>
       </div>
 
@@ -4066,7 +4100,7 @@ Ich freue mich auf unser Gespräch!
                 style="background:var(--bg2);border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:8px 12px;font-size:13px;outline:none;font-family:inherit;width:100%;" />
             </div>
             <div class="field full"><label>E-Mail-Adresse (Kontaktformular)</label>
-              <input type="email" id="ws_email" placeholder="deine@email.de" value="${ws.email || ''}"
+              <input type="email" id="ws_email" placeholder="deine@email.de" value="${esc(ws.email || '')}"
                 style="background:var(--bg2);border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:8px 12px;font-size:13px;outline:none;font-family:inherit;width:100%;" />
             </div>
           </div>
@@ -4076,8 +4110,8 @@ Ich freue mich auf unser Gespräch!
         <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px 16px;">
           <div style="font-weight:600;font-size:14px;margin-bottom:6px;">📄 Impressum & Datenschutz</div>
           <p style="font-size:12px;color:var(--text2);line-height:1.6;">
-            Die Seiten <strong>impressum.html</strong> und <strong>datenschutz.html</strong> liegen direkt im GitHub-Repository
-            und werden automatisch verlinkt. Einfach die Dateien dort hochladen oder bearbeiten – kein Upload hier nötig.
+            Die Seiten <strong>impressum.html</strong> und <strong>datenschutz.html</strong> gehören zu den Dateien der Website
+            und sind automatisch verlinkt. Änderungen machst du direkt in den Dateien.
           </p>
         </div>
 
@@ -4085,8 +4119,8 @@ Ich freue mich auf unser Gespräch!
         <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px 16px;">
           <div style="font-weight:600;font-size:14px;margin-bottom:6px;">🎞️ Präsentationen</div>
           <p style="font-size:12px;color:var(--text2);line-height:1.6;">
-            Präsentationen als <strong>.html-Dateien</strong> direkt ins GitHub-Repository hochladen.
-            Sie erscheinen automatisch im Präsentations-Bereich der Website.
+            Präsentationen als <strong>.html-Dateien</strong> liegen bei den Dateien der Website
+            und erscheinen im Präsentations-Bereich.
           </p>
         </div>
 
@@ -4096,11 +4130,11 @@ Ich freue mich auf unser Gespräch!
 
     <!-- ── ÖFFENTLICHE WOCHENÜBERSICHT ── -->
     <div class="settings-section">
-      <h3>Öffentliche Wochenübersicht</h3>
+      <h3>Wochenübersicht für andere</h3>
       <p style="font-size:12px;color:var(--text3);margin-bottom:16px;">
         Die Seite <code style="background:var(--bg2);padding:1px 5px;border-radius:3px;">wochenplan-public.html</code>
-        zeigt eine anonymisierte Wochenansicht (ohne Klarnamen) für Dritte.
-        Lege hier das Zugriffspasswort fest. Nach dem Speichern wird es sicher in Firestore hinterlegt.
+        zeigt, wo du gerade bist und ob du im Termin steckst: Uhrzeit, Terminart und Ort, keine Namen.
+        Lege hier das Passwort fest. Geprüft wird es auf deinem Server.
       </p>
       <div style="display:flex;flex-direction:column;gap:12px;">
 
@@ -4219,7 +4253,7 @@ Ich freue mich auf unser Gespräch!
       <div style="display:flex;align-items:center;gap:8px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px;flex-wrap:wrap;">
         <input type="color" value="${t.color}" data-idx="${i}" class="${colorClass}"
           style="width:32px;height:32px;border:none;border-radius:6px;cursor:pointer;padding:2px;background:none;" />
-        <input type="text" value="${t.name}" data-idx="${i}" class="${nameClass}" placeholder="Terminart..."
+        <input type="text" value="${esc(t.name)}" data-idx="${i}" class="${nameClass}" placeholder="Terminart..."
           style="flex:1;min-width:120px;background:var(--bg2);border:1px solid var(--border2);color:var(--text);border-radius:6px;padding:6px 10px;font-size:14px;outline:none;" />
         <div style="display:flex;align-items:center;gap:6px;">
           <span style="font-size:12px;color:var(--text3);">Dauer</span>
@@ -4449,15 +4483,45 @@ Ich freue mich auf unser Gespräch!
  * Settings-Sections per Patch nachträglich eingefügt wurden), ohne
  * Klick-Handler doppelt zu binden.
  */
+window._dayToggle = function(day, enabled) {
+  document.querySelector(`[data-day-row="${day}"]`)?.classList.toggle('disabled', !enabled);
+  document.getElementById('dtl_' + day)?.classList.toggle('active', enabled);
+};
+window._brkToggle = function(day, show) {
+  const blk = document.getElementById('brk_block_' + day);
+  if (blk) blk.style.display = show ? 'flex' : 'none';
+};
+
+// Einheitliche Symbole statt Emojis, Beschreibung direkt unter der Überschrift
+function styleSettings() {
+  const ICONS = [['e mail','ti-mail'],['terminarten','ti-calendar-event'],['mobilität','ti-car'],['verfügbarkeit','ti-clock-hour-9'],['technische','ti-plug-connected'],['webseiten','ti-world'],['wochenübersicht','ti-calendar-share'],['export','ti-file-export'],['kategorie','ti-tags'],['vorlage','ti-message-2']];
+  const strip = el => { for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { n.textContent = n.textContent.replace(/^[\s\p{Extended_Pictographic}\uFE0F\u200D]+/u, ''); break; } };
+  document.querySelectorAll('.settings-section').forEach(sec => {
+    const h3 = sec.querySelector(':scope > h3');
+    if (!h3 || h3.querySelector('.set-icon')) return;
+    strip(h3);
+    const key = h3.textContent.toLowerCase().replace(/[^\p{L}]+/gu, ' ');
+    const icon = document.createElement('i');
+    icon.className = 'set-icon ti ' + (ICONS.find(([k]) => key.includes(k))?.[1] || 'ti-adjustments');
+    h3.prepend(icon);
+    h3.tabIndex = 0; h3.setAttribute('role', 'button');
+    h3.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); h3.click(); } });
+  });
+  document.querySelectorAll('.settings-section h4').forEach(strip);
+  document.getElementById('saveSettings')?.parentElement.classList.add('settings-save');
+}
+
 function initSettingsCollapse() {
+  styleSettings();
   const SETTINGS_COLLAPSE_KEY = 'settingsCollapsed_v1';
+  const norm = x => String(x).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   let collapsedSettings;
-  try { collapsedSettings = new Set(JSON.parse(localStorage.getItem(SETTINGS_COLLAPSE_KEY) || '[]')); }
+  try { collapsedSettings = new Set(JSON.parse(localStorage.getItem(SETTINGS_COLLAPSE_KEY) || '[]').map(norm)); }
   catch(e) { collapsedSettings = new Set(); }
   document.querySelectorAll('.settings-section').forEach(section => {
     const h3 = section.querySelector(':scope > h3');
     if (!h3) return;
-    const key = h3.textContent.trim();
+    const key = norm(h3.textContent);
     if (collapsedSettings.has(key)) section.classList.add('collapsed');
     if (h3._collapseBound) return;
     h3._collapseBound = true;
@@ -4545,7 +4609,7 @@ window.generatePublicBookingLink = async function() {
   try {
     const ref    = await addDoc(collection(db, 'bookingLinks'), linkData);
     const linkId = ref.id;
-    const baseUrl = `https://nawin-asuramuni.github.io/Beratung/mandanten-booking.html`;
+    const baseUrl = `${new URL('.', location.href).href}mandanten-booking.html`;
     const fullUrl = `${baseUrl}?lid=${linkId}`;
 
     await navigator.clipboard.writeText(fullUrl);
@@ -4576,7 +4640,7 @@ window.generateStaffBookingLink = async function(prefill = {}) {
   try {
     const ref    = await addDoc(collection(db, 'bookingLinks'), linkData);
     const linkId = ref.id;
-    const baseUrl = `https://nawin-asuramuni.github.io/Beratung/mitarbeiter-booking.html`;
+    const baseUrl = `${new URL('.', location.href).href}mitarbeiter-booking.html`;
     // Personalisierter Link: zusätzlich ?vorname=...&nachname=...&email=...&telefon=...
     let fullUrl = `${baseUrl}?lid=${linkId}&mitarbeiter=1`;
     if (prefill.vorname)  fullUrl += `&vorname=${encodeURIComponent(prefill.vorname)}`;
@@ -4711,7 +4775,7 @@ function showPublicBookingLinkDialog(url) {
 // PRIVATER BUCHUNGSLINK (private-booking.html) für neue Kontakte
 // ============================================================
 window.generatePrivateBookingLink = async function() {
-  const baseUrl = `https://nawin-asuramuni.github.io/Beratung/private-booking.html`;
+  const baseUrl = `${new URL('.', location.href).href}private-booking.html`;
   try {
     await navigator.clipboard.writeText(baseUrl);
     toast('✅ Privater Buchungslink kopiert!', 'success');
@@ -4770,7 +4834,7 @@ function showPrivateBookingLinkDialog(url) {
 window.generatePrivateBookingLinkForContact = function(contactId) {
   const c = contacts.find(x => x.id === contactId);
   if (!c) return;
-  const baseUrl = `https://nawin-asuramuni.github.io/Beratung/private-booking.html`;
+  const baseUrl = `${new URL('.', location.href).href}private-booking.html`;
   const params = new URLSearchParams();
   if (c.vorname || c.nachname) params.set('name', `${c.vorname || ''} ${c.nachname || ''}`.trim());
   if (c.telefon) params.set('tel', c.telefon);
@@ -4785,7 +4849,7 @@ window.generatePrivateBookingLinkForContact = function(contactId) {
       padding:24px;width:100%;max-width:480px;animation:modalIn .2s ease;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
         <h2 style="font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px;">
-          <i class="ti ti-lock" style="color:var(--amber);"></i> Privater Buchungslink für ${c.vorname}
+          <i class="ti ti-lock" style="color:var(--amber);"></i> Privater Buchungslink für ${esc(c.vorname)}
         </h2>
         <button onclick="document.getElementById('privateBookingLinkDialog').remove()"
           style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:20px;">
@@ -4793,8 +4857,8 @@ window.generatePrivateBookingLinkForContact = function(contactId) {
         </button>
       </div>
       <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">
-        Dieser Link ist für <strong>${c.vorname} ${c.nachname || ''}</strong> – Name und Telefonnummer
-        sind bereits vorausgefüllt. ${c.vorname} wählt nur noch Aktivität und Zeitslot.
+        Dieser Link ist für <strong>${esc(c.vorname)} ${esc(c.nachname || '')}</strong> – Name und Telefonnummer
+        sind bereits vorausgefüllt. ${esc(c.vorname)} wählt nur noch Aktivität und Zeitslot.
       </p>
       <div style="background:var(--bg3);border:1px solid rgba(245,158,11,0.3);border-radius:8px;
         padding:10px 12px;font-size:12px;color:var(--amber);font-family:'DM Mono',monospace;
@@ -4810,7 +4874,7 @@ window.generatePrivateBookingLinkForContact = function(contactId) {
           <i class="ti ti-brand-whatsapp"></i> WhatsApp
         </a>` : ''}
         ${c.email ? `
-        <a href="mailto:${c.email}?subject=Dein%20privater%20Buchungslink&body=${encodeURIComponent('Hey ' + c.vorname + ',\n\nhier ist dein persönlicher Buchungslink:\n' + fullUrl + '\n\nEinfach anklicken und deinen Wunschtermin wählen!\n\nBis bald 🙌')}"
+        <a href="mailto:${esc(c.email)}?subject=Dein%20privater%20Buchungslink&body=${encodeURIComponent('Hey ' + c.vorname + ',\n\nhier ist dein persönlicher Buchungslink:\n' + fullUrl + '\n\nEinfach anklicken und deinen Wunschtermin wählen!\n\nBis bald 🙌')}"
           class="btn-ghost" style="flex:1;color:var(--purple);border-color:rgba(139,92,246,0.35);">
           <i class="ti ti-mail"></i> E-Mail
         </a>` : ''}
@@ -4844,7 +4908,7 @@ window.generateBookingLink = async function(contactId) {
     const ref = await addDoc(collection(db, 'bookingLinks'), linkData);
     const linkId = ref.id;
 
-    const baseUrl = `https://nawin-asuramuni.github.io/Beratung/mandanten-booking.html`;
+    const baseUrl = `${new URL('.', location.href).href}mandanten-booking.html`;
     const fullUrl = `${baseUrl}?lid=${linkId}`;
 
     await navigator.clipboard.writeText(fullUrl);
@@ -4881,7 +4945,7 @@ function showBookingLinkDialog(contact, url) {
         </button>
       </div>
       <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">
-        Schick diesen Link an <strong>${contact.vorname} ${contact.nachname}</strong> –
+        Schick diesen Link an <strong>${esc(contact.vorname)} ${esc(contact.nachname)}</strong> –
         sie können darüber direkt einen Termin buchen.
       </p>
       <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:8px;
@@ -4893,7 +4957,7 @@ function showBookingLinkDialog(contact, url) {
           <i class="ti ti-copy"></i> Kopieren
         </button>
         ${contact.email ? `
-        <a href="mailto:${contact.email}?subject=Dein%20Buchungslink&body=Hallo%20${encodeURIComponent(contact.vorname)}%2C%0A%0Ahier%20ist%20dein%20pers%C3%B6nlicher%20Buchungslink%3A%0A${encodeURIComponent(url)}%0A%0AMit%20freundlichen%20Gr%C3%BC%C3%9Fen"
+        <a href="mailto:${esc(contact.email)}?subject=Dein%20Buchungslink&body=Hallo%20${encodeURIComponent(contact.vorname)}%2C%0A%0Ahier%20ist%20dein%20pers%C3%B6nlicher%20Buchungslink%3A%0A${encodeURIComponent(url)}%0A%0AMit%20freundlichen%20Gr%C3%BC%C3%9Fen"
           class="btn-ghost" style="flex:1;">
           <i class="ti ti-mail"></i> Per E-Mail
         </a>` : ''}
@@ -4937,10 +5001,10 @@ window.confirmPrivateSlot = async function(slotId) {
         <h2 style="font-size:16px;font-weight:700;">Termin bestätigen</h2>
       </div>
       <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:13px;line-height:1.7;color:var(--text2);">
-        <strong style="color:var(--text);">${slot.vorname} ${slot.nachname || ''}</strong><br>
+        <strong style="color:var(--text);">${esc(slot.vorname)} ${esc(slot.nachname || '')}</strong><br>
         📅 ${datum}<br>
         🕐 ${von} – ${bis} Uhr
-        ${slot.apptType ? `<br>🎯 ${slot.apptType}` : ''}
+        ${slot.apptType ? `<br>🎯 ${esc(slot.apptType)}` : ''}
       </div>
       <div style="font-size:12px;font-weight:600;color:var(--amber);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">
         Welche Benachrichtigungen sollen gesendet werden?
@@ -4959,7 +5023,7 @@ window.confirmPrivateSlot = async function(slotId) {
           <input type="checkbox" id="pn_confirm" checked style="width:16px;height:16px;accent-color:#10b981;margin-top:1px;flex-shrink:0;" />
           <div>
             <div style="font-size:14px;font-weight:500;">📧 Terminbestätigung <span style="font-size:10px;font-weight:600;color:#10b981;background:rgba(16,185,129,0.12);padding:2px 7px;border-radius:8px;margin-left:4px;">1 TAG VORHER</span></div>
-            <div style="font-size:11px;color:var(--text3);margin-top:2px;">Automatisch 1 Tag vor dem Termin per E-Mail (via GitHub Actions)</div>
+            <div style="font-size:11px;color:var(--text3);margin-top:2px;">Automatisch 1 Tag vor dem Termin per E-Mail</div>
           </div>
         </label>
         <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;cursor:pointer;transition:background .15s;"
@@ -4997,10 +5061,7 @@ window.confirmPrivateSlot = async function(slotId) {
     // Kontakt anlegen falls noch nicht vorhanden
     let confirmedContactId = slot.contactId || null;
     try {
-      if (!confirmedContactId && slot.telefon) {
-        const snap = await getDocs(query(collection(db, 'contacts'), where('telefon', '==', slot.telefon)));
-        if (!snap.empty) confirmedContactId = snap.docs[0].id;
-      }
+      if (!confirmedContactId) confirmedContactId = findDuplicate(slot)?.id || null;
       if (!confirmedContactId) {
         const ref = await addDoc(collection(db, 'contacts'), {
           vorname: slot.vorname || slot.bookedBy || '',
@@ -5236,7 +5297,7 @@ function openAltPickerModal({ slot, isPrivate, takenSlots, isStaff = false }) {
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
         <h2 style="font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;">
           <i class="ti ti-calendar-search" style="color:${accentColor};"></i>
-          Alternativtermine für ${slot.vorname}${slot.nachname ? ' '+slot.nachname : ''}
+          Alternativtermine für ${esc(slot.vorname)}${slot.nachname ? ' '+esc(slot.nachname) : ''}
         </h2>
         <button onclick="document.getElementById('altPickerModal').remove()"
           style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:20px;"><i class="ti ti-x"></i></button>
@@ -5415,7 +5476,7 @@ function showPrivateAlternativesModal(slot, freeSlots) {
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
         <h2 style="font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;">
           <i class="ti ti-calendar-search" style="color:var(--amber);"></i>
-          Alternativen für ${slot.vorname}
+          Alternativen für ${esc(slot.vorname)}
         </h2>
         <button onclick="document.getElementById('privateAltModal').remove()"
           style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:20px;">
@@ -5423,7 +5484,7 @@ function showPrivateAlternativesModal(slot, freeSlots) {
         </button>
       </div>
       <p style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.5;">
-        Wähle bis zu <strong>2 freie Zeitfenster</strong> aus, die du ${slot.vorname} per WhatsApp anbieten möchtest.
+        Wähle bis zu <strong>2 freie Zeitfenster</strong> aus, die du ${esc(slot.vorname)} per WhatsApp anbieten möchtest.
       </p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:18px;" id="altSlotList">
         ${slotItems}
@@ -5539,12 +5600,12 @@ window.confirmBusinessSlot = async function(slotId) {
         <h2 style="font-size:16px;font-weight:700;">Termin bestätigen</h2>
       </div>
       <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:13px;line-height:1.7;color:var(--text2);">
-        <strong style="color:var(--text);">${slot.vorname || ''} ${slot.nachname || ''}</strong><br>
+        <strong style="color:var(--text);">${esc(slot.vorname || '')} ${esc(slot.nachname || '')}</strong><br>
         📅 ${datum}<br>
         🕐 ${von} – ${bis} Uhr
-        ${slot.apptType ? `<br>🎯 ${slot.apptType}` : ''}
-        ${slot.email ? `<br>📧 ${slot.email}` : ''}
-        ${slot.telefon ? `<br>📞 ${slot.telefon}` : ''}
+        ${slot.apptType ? `<br>🎯 ${esc(slot.apptType)}` : ''}
+        ${slot.email ? `<br>📧 ${esc(slot.email)}` : ''}
+        ${slot.telefon ? `<br>📞 ${esc(slot.telefon)}` : ''}
       </div>
       <div style="font-size:12px;font-weight:600;color:var(--purple);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">
         Welche Benachrichtigungen sollen gesendet werden?
@@ -5713,7 +5774,7 @@ function showBusinessAlternativesModal(slot, freeSlots) {
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
         <h2 style="font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;">
           <i class="ti ti-calendar-search" style="color:var(--purple);"></i>
-          Alternativtermine für ${slot.vorname} ${slot.nachname || ''}
+          Alternativtermine für ${esc(slot.vorname)} ${esc(slot.nachname || '')}
         </h2>
         <button onclick="document.getElementById('businessAltModal').remove()"
           style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:20px;">
@@ -5722,7 +5783,7 @@ function showBusinessAlternativesModal(slot, freeSlots) {
       </div>
       <p style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.5;">
         Wähle bis zu <strong>2 freie Zeitfenster</strong> aus (Mo–Fr, Geschäftszeiten),
-        die du ${slot.vorname} anbieten möchtest.
+        die du ${esc(slot.vorname)} anbieten möchtest.
       </p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:18px;" id="bizAltSlotList">
         ${slotItems}
@@ -5967,10 +6028,11 @@ onAuthStateChanged(auth, (user) => {
     hideLoginScreen();
     showLogoutBtn(user);
     window.navigate = navigate;
+    window.__anmeldungFertig?.();
     loadContacts();
     loadCallSlots();
     loadGoogleCalendarEvents();
-    renderDashboard();
+    navigate(pages[location.hash.slice(1)] ? location.hash.slice(1) : 'dashboard', true);
 
     // Gmail-Token proaktiv alle 45 Min erneuern (läuft nach 60 Min ab).
     // Passiert still im Hintergrund solange der User eingeloggt ist –
@@ -6142,17 +6204,28 @@ function buildCategorySettingsHTML(s) {
 
 // ── Monkey-Patch renderSettings: Kategorie-Sektion + Speichern erweitern ──
 const _origRenderSettings = renderSettings;
+(function vorlagenHeilen() {
+  try {
+    const s = JSON.parse(localStorage.getItem('crmSettings') || '{}'); let neu = false;
+    for (const k of ['altTemplateMandant', 'altTemplatePrivat', 'altTemplateMitarbeiter']) {
+      if (!/[\u00C2\u00C3\u00E2\u00F0][\u0080-\u00BF]/.test(s[k] || '')) continue;
+      s[k] = s[k].replace(/[\u0080-\u00FF]+/g, t => { try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(t, c => c.charCodeAt(0))); } catch { return t; } });
+      neu = true;
+    }
+    if (neu) localStorage.setItem('crmSettings', JSON.stringify(s));
+  } catch {}
+})();
 
 function buildAltTemplateSettingsHTML(s) {
-  const defMandant     = `Guten Tag {vorname},\n\nder von Ihnen gew\xc3\xbcnschte Termin ist leider nicht verf\xc3\xbcgbar. Ich biete Ihnen gerne folgende Alternativtermine an:\n\n{termine}\n\nBitte teilen Sie mir mit, welcher Termin f\xc3\xbcr Sie passt.\n\nMit freundlichen Gr\xc3\xbc\xc3\x9fen\n{gruss}`;
-  const defPrivat      = `Hey {vorname} \xf0\x9f\x91\x8b\n\nder gew\xc3\xbcnschte Termin klappt leider nicht. Ich habe aber noch folgende freie Zeitfenster:\n\n{termine}\n\nSag mir einfach, was dir passt! \xf0\x9f\x99\x8c\n{gruss}`;
-  const defMitarbeiter = `Hallo {vorname},\n\nder angefragte Termin ist leider belegt. Ich schlage folgende Alternativen vor:\n\n{termine}\n\nBitte kurz R\xc3\xbcckmeldung, welcher Termin passt.\n\nViele Gr\xc3\xbc\xc3\x9fe\n{gruss}`;
+  const defMandant     = `Guten Tag {vorname},\n\nder von Ihnen gewünschte Termin ist leider nicht verfügbar. Ich biete Ihnen gerne folgende Alternativtermine an:\n\n{termine}\n\nBitte teilen Sie mir mit, welcher Termin für Sie passt.\n\nMit freundlichen Grüßen\n{gruss}`;
+  const defPrivat      = `Hey {vorname} 👋\n\nder gewünschte Termin klappt leider nicht. Ich habe aber noch folgende freie Zeitfenster:\n\n{termine}\n\nSag mir einfach, was dir passt! 🙌\n{gruss}`;
+  const defMitarbeiter = `Hallo {vorname},\n\nder angefragte Termin ist leider belegt. Ich schlage folgende Alternativen vor:\n\n{termine}\n\nBitte kurz Rückmeldung, welcher Termin passt.\n\nViele Grüße\n{gruss}`;
   return `
     <!-- \u2500\u2500 ALTERNATIVTERMIN-VORLAGEN \u2500\u2500 -->
     <div class="settings-subsection" id="altTemplateSettingsSection">
       <h4><i class="ti ti-mail" style="margin-right:6px;"></i>E-Mail-Vorlagen \u2013 Alternativtermine</h4>
       <p style="font-size:13px;color:var(--text2);margin-bottom:6px;line-height:1.5;">
-        Diese Texte werden vorausgef\xc3\xbcllt, wenn du bei einer Anfrage auf <strong>\u201eAlternativen anbieten\u201c</strong> klickst.
+        Diese Texte werden vorausgefüllt, wenn du bei einer Anfrage auf <strong>\u201eAlternativen anbieten\u201c</strong> klickst.
         Du kannst den Text vor dem Senden noch anpassen.
       </p>
       <p style="font-size:12px;color:var(--text3);margin-bottom:16px;">
@@ -6165,37 +6238,37 @@ function buildAltTemplateSettingsHTML(s) {
         <div class="field full">
           <label style="display:flex;align-items:center;gap:6px;">
             <span style="width:10px;height:10px;border-radius:3px;background:#6366f1;display:inline-block;"></span>
-            Vorlage f\xc3\xbcr <strong>Mandanten</strong> (formell)
+            Vorlage für <strong>Mandanten</strong> (formell)
           </label>
           <textarea id="s_altTemplateMandant" rows="6"
             style="background:var(--bg2);border:1px solid var(--border2);color:var(--text);border-radius:8px;
             padding:10px 12px;font-size:13px;font-family:inherit;width:100%;resize:vertical;line-height:1.6;"
-            placeholder="Vorlage f\xc3\xbcr Mandanten...">${s.altTemplateMandant || defMandant}</textarea>
+            placeholder="Vorlage für Mandanten...">${s.altTemplateMandant || defMandant}</textarea>
         </div>
         <div class="field full">
           <label style="display:flex;align-items:center;gap:6px;">
             <span style="width:10px;height:10px;border-radius:3px;background:#f59e0b;display:inline-block;"></span>
-            Vorlage f\xc3\xbcr <strong>Private Kontakte</strong> (per du)
+            Vorlage für <strong>Private Kontakte</strong> (per du)
           </label>
           <textarea id="s_altTemplatePrivat" rows="6"
             style="background:var(--bg2);border:1px solid var(--border2);color:var(--text);border-radius:8px;
             padding:10px 12px;font-size:13px;font-family:inherit;width:100%;resize:vertical;line-height:1.6;"
-            placeholder="Vorlage f\xc3\xbcr private Kontakte...">${s.altTemplatePrivat || defPrivat}</textarea>
+            placeholder="Vorlage für private Kontakte...">${s.altTemplatePrivat || defPrivat}</textarea>
         </div>
         <div class="field full">
           <label style="display:flex;align-items:center;gap:6px;">
             <span style="width:10px;height:10px;border-radius:3px;background:#8b5cf6;display:inline-block;"></span>
-            Vorlage f\xc3\xbcr <strong>Mitarbeiter-Anfragen</strong>
+            Vorlage für <strong>Mitarbeiter-Anfragen</strong>
           </label>
           <textarea id="s_altTemplateMitarbeiter" rows="6"
             style="background:var(--bg2);border:1px solid var(--border2);color:var(--text);border-radius:8px;
             padding:10px 12px;font-size:13px;font-family:inherit;width:100%;resize:vertical;line-height:1.6;"
-            placeholder="Vorlage f\xc3\xbcr Mitarbeiter-Anfragen...">${s.altTemplateMitarbeiter || defMitarbeiter}</textarea>
+            placeholder="Vorlage für Mitarbeiter-Anfragen...">${s.altTemplateMitarbeiter || defMitarbeiter}</textarea>
         </div>
       </div>
       <p style="font-size:12px;color:var(--text3);margin-top:10px;">
         <i class="ti ti-info-circle"></i>
-        Die Vorlagen werden lokal gespeichert und erscheinen vorausgef\xc3\xbcllt im Sende-Dialog.
+        Die Vorlagen werden lokal gespeichert und erscheinen vorausgefüllt im Sende-Dialog.
       </p>
     </div>
   `;
@@ -6232,6 +6305,12 @@ function _extRenderSettings() {
         document.getElementById('saveSettings')?.parentElement
           .insertAdjacentHTML('beforebegin', buildCategorySettingsHTML(s));
       }
+    }
+
+    // ── Export als letzter Bereich ──
+    if (!document.getElementById('exportSettingsSection')) {
+      document.getElementById('saveSettings')?.parentElement.insertAdjacentHTML('beforebegin', buildExportSettingsHTML());
+      bindExport();
     }
 
     initSettingsCollapse();
@@ -6383,8 +6462,8 @@ window.openThreewayTemplate = function(slotId) {
           Textvorlage – Dreier-Termin
         </h2>
         <p style="font-size:13px;color:var(--text3);">
-          Termin mit <strong style="color:var(--text2);">${mitarbeiterName}</strong>
-          ${mandant ? `& Mandant <strong style="color:var(--text2);">${mandant.vorname} ${mandant.nachname}</strong>` : ''}
+          Termin mit <strong style="color:var(--text2);">${esc(mitarbeiterName)}</strong>
+          ${mandant ? `& Mandant <strong style="color:var(--text2);">${esc(mandant.vorname)} ${esc(mandant.nachname)}</strong>` : ''}
           · ${weekday}, ${datum} · ${uhrzeit} Uhr
         </p>
       </div>
@@ -6439,8 +6518,8 @@ window.openThreewayTemplate = function(slotId) {
             font-family:inherit;resize:vertical;"
           >${textEmail}</textarea>
           <button onclick="copyTwText('email')"
-            style="position:absolute;top:8px;right:8px;background:rgba(59,130,246,0.15);
-            border:1px solid rgba(59,130,246,0.35);color:var(--accent);border-radius:6px;
+            style="position:absolute;top:8px;right:8px;background:rgba(214,181,102,0.15);
+            border:1px solid rgba(214,181,102,0.35);color:var(--accent);border-radius:6px;
             padding:4px 10px;font-size:12px;cursor:pointer;font-family:inherit;">
             <i class="ti ti-copy"></i> Kopieren
           </button>
@@ -6521,8 +6600,8 @@ window.twShowTab = function(tab) {
     const btn = document.getElementById(`twTab_${t}`);
     if (!btn) return;
     if (t === tab) {
-      btn.style.borderColor  = t === 'wa' ? 'rgba(37,211,102,0.5)'  : 'rgba(59,130,246,0.5)';
-      btn.style.background   = t === 'wa' ? 'rgba(37,211,102,0.1)'  : 'rgba(59,130,246,0.1)';
+      btn.style.borderColor  = t === 'wa' ? 'rgba(37,211,102,0.5)'  : 'rgba(214,181,102,0.5)';
+      btn.style.background   = t === 'wa' ? 'rgba(37,211,102,0.1)'  : 'rgba(214,181,102,0.1)';
       btn.style.color        = t === 'wa' ? '#25d366' : 'var(--accent)';
       btn.style.fontWeight   = '600';
     } else {
@@ -6633,7 +6712,7 @@ window.categoryBadge = categoryBadge;
 const kaDb = getFirestore(app);
 
 // ── Social Media Channels ─────────────────────────────────────
-const KA_SOCIAL_CHANNELS = ['Instagram','TikTok','LinkedIn','Xing','Facebook','Bumble for Friends'];
+const KA_SOCIAL_CHANNELS = ['Instagram','TikTok','LinkedIn','Xing','Facebook','WhatsApp','X / Twitter','Snapchat','Tellonym','Bumble for Friends'];
 
 const KA_CHANNEL_COLORS = {
   Instagram:            { c:'#e1306c', bg:'rgba(225,48,108,0.1)'  },
@@ -6641,6 +6720,10 @@ const KA_CHANNEL_COLORS = {
   LinkedIn:             { c:'#0a66c2', bg:'rgba(10,102,194,0.1)'  },
   Xing:                 { c:'#026466', bg:'rgba(2,100,102,0.1)'   },
   Facebook:             { c:'#1877f2', bg:'rgba(24,119,242,0.1)'  },
+  WhatsApp:             { c:'#1a9e50', bg:'rgba(26,158,80,0.1)'   },
+  'X / Twitter':        { c:'#5b7083', bg:'rgba(91,112,131,0.1)'  },
+  Snapchat:             { c:'#a88f00', bg:'rgba(168,143,0,0.1)'   },
+  Tellonym:             { c:'#d9483f', bg:'rgba(217,72,63,0.1)'   },
   'Bumble for Friends': { c:'#f5a623', bg:'rgba(245,166,35,0.1)'  },
 };
 
@@ -6710,7 +6793,7 @@ async function kaLoadVorlagenFromFirestore() {
     console.warn('[KA] Vorlagen aus Firestore laden fehlgeschlagen:', e.message);
   }
 }
-kaLoadVorlagenFromFirestore();
+window.nachAnmeldung(kaLoadVorlagenFromFirestore);
 
 window.kaSaveVorlage = function(id) {
   const el = document.getElementById(id);
@@ -6756,7 +6839,9 @@ function kaInitFirebase() {
       snap.forEach(d => kaFirebaseLeads.push({ id: d.id, ...d.data() }));
       kaFirebaseAvailable = true;
       const contentEl = document.getElementById('content');
-      if (contentEl && document.querySelector('.nav-item.active[data-page="kleinanzeigen"]')) {
+      // Offenen KI-Vorschlag nicht durch Neuzeichnen wegwischen
+      const vorschlagOffen = [...document.querySelectorAll('[id^="ka-reply-box-"]')].some(b => b.style.display === 'block');
+      if (contentEl && !vorschlagOffen && document.querySelector('.nav-item.active[data-page="kleinanzeigen"]')) {
         renderKleinanzeigen();
       }
     }, err => {
@@ -6883,8 +6968,8 @@ function kaTabBtn(id, label, active) {
   return `<button onclick="kaOpenTab('${id}')"
     style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:8px;
       font-size:14px;font-weight:500;cursor:pointer;
-      border:1px solid ${active ? 'rgba(59,130,246,0.5)' : 'var(--border2)'};
-      background:${active ? 'rgba(59,130,246,0.12)' : 'var(--bg3)'};
+      border:1px solid ${active ? 'rgba(214,181,102,0.5)' : 'var(--border2)'};
+      background:${active ? 'rgba(214,181,102,0.12)' : 'var(--bg3)'};
       color:${active ? 'var(--accent)' : 'var(--text2)'};
       font-family:inherit;transition:all .15s;"
     onmouseover="if(!${active})this.style.background='var(--surface2)';if(!${active})this.style.color='var(--text)'"
@@ -6907,8 +6992,8 @@ function kaNestedTabBtn(id, label, active) {
   return `<button onclick="kaOpenNestedTab('${id}')"
     style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:6px;
       font-size:12px;font-weight:500;cursor:pointer;
-      border:1px solid ${active ? 'rgba(59,130,246,0.35)' : 'var(--border)'};
-      background:${active ? 'rgba(59,130,246,0.1)' : 'var(--bg3)'};
+      border:1px solid ${active ? 'rgba(214,181,102,0.35)' : 'var(--border)'};
+      background:${active ? 'rgba(214,181,102,0.1)' : 'var(--bg3)'};
       color:${active ? 'var(--accent)' : 'var(--text3)'};
       font-family:inherit;transition:all .15s;"
   >${label}</button>`;
@@ -6916,7 +7001,7 @@ function kaNestedTabBtn(id, label, active) {
 
 function kaStatusPill(status) {
   const map = {
-    neu:              { c:'var(--accent)', bg:'rgba(59,130,246,0.1)',  label:'Neu' },
+    neu:              { c:'var(--accent)', bg:'rgba(214,181,102,0.1)',  label:'Neu' },
     angeschrieben:    { c:'var(--amber)',  bg:'rgba(245,158,11,0.1)',  label:'Angeschrieben' },
     kontakt_angelegt: { c:'var(--green)', bg:'rgba(34,197,94,0.1)',   label:'Kontakt angelegt' }
   };
@@ -6983,14 +7068,14 @@ function kaStatusBanner() {
 
 // ── Lead-Card (Firebase-Daten) ────────────────────────────────
 function kaLeadCard(lead, msgTextareaId) {
-  const ort    = lead.ort   || 'Unbekannt';
-  const titel  = lead.titel || '(Kein Titel)';
-  const text   = lead.text  || '';
-  const link   = lead.link  || '#';
+  const ort    = esc(lead.ort   || 'Unbekannt');
+  const titel  = esc(lead.titel || '(Kein Titel)');
+  const text   = String(lead.text || '');
+  const link   = /^https?:\/\/[^\s'"<>`\\]+$/i.test(lead.link || '') ? esc(lead.link) : '#';
   const since  = lead.eingelesen?.toDate
     ? lead.eingelesen.toDate().toLocaleDateString('de-DE')
     : '';
-  const ageMeta = lead.age ? `${lead.age} J. · ` : '';
+  const ageMeta = lead.age ? `${esc(lead.age)} J. · ` : '';
   const isSelected = kaSelectedIds.has(lead.id);
 
   const contactBtn = lead.status !== 'kontakt_angelegt'
@@ -7031,7 +7116,7 @@ function kaLeadCard(lead, msgTextareaId) {
           ${lead.keinAlter ? '<span style="font-size:11px;color:var(--amber);background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.25);padding:2px 7px;border-radius:20px;">⚠ Kein Alter</span>' : ''}
         </div>
         <div style="font-size:12px;color:var(--accent);margin-bottom:6px;">${ageMeta}${ort}${since ? ' · ' + since : ''}</div>
-        <div style="font-size:13px;color:var(--text2);line-height:1.5;margin-bottom:8px;">"${text.substring(0,200)}${text.length>200?'…':''}"</div>
+        <div style="font-size:13px;color:var(--text2);line-height:1.5;margin-bottom:8px;">"${esc(text.substring(0,200))}${text.length>200?'…':''}"</div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           ${contactBtn}
           ${angeschriebenBtn}
@@ -7287,7 +7372,7 @@ function kaRenderAngeschrieben() {
 
 function kaRenderSocialMedia() {
   const statusMap = {
-    neu:              { c:'var(--accent, var(--accent-color))', bg:'rgba(59,130,246,0.1)',  label:'Neu' },
+    neu:              { c:'var(--accent, var(--accent-color))', bg:'rgba(214,181,102,0.1)',  label:'Neu' },
     kontakt_angelegt: { c:'var(--green, var(--success-color))',  bg:'rgba(34,197,94,0.1)',   label:'Kontakt angelegt' },
   };
   const kanalIcon = {
@@ -7296,14 +7381,18 @@ function kaRenderSocialMedia() {
     LinkedIn:             'ti-brand-linkedin',
     Xing:                 'ti-brand-xing',
     Facebook:             'ti-brand-facebook',
+    WhatsApp:             'ti-brand-whatsapp',
+    'X / Twitter':        'ti-brand-x',
+    Snapchat:             'ti-brand-snapchat',
+    Tellonym:             'ti-message-2',
     'Bumble for Friends': 'ti-heart',
   };
 
   const kanalBlocks = KA_SOCIAL_CHANNELS.map(k => {
-    const col      = KA_CHANNEL_COLORS[k] || { c:'var(--accent, var(--accent-color))', bg:'rgba(59,130,246,0.1)' };
+    const col      = KA_CHANNEL_COLORS[k] || { c:'var(--accent, var(--accent-color))', bg:'rgba(214,181,102,0.1)' };
     const icon     = kanalIcon[k] || 'ti-brand-instagram';
     const checked  = kaSocialActiveChannels.has(k);
-    const msgs     = kaSocialMessages.filter(m => (m.kanal || '').toLowerCase() === k.toLowerCase());
+    const msgs     = kaSocialMessages.filter(m => { const x = (m.kanal || '').toLowerCase(); return (x === 'twitter' ? 'x / twitter' : x === 'bumble' ? 'bumble for friends' : x) === k.toLowerCase(); });
     const neuCount = msgs.filter(m => m.status === 'neu').length;
 
     const msgCards = !checked ? '' : msgs.length === 0
@@ -7364,10 +7453,10 @@ function kaRenderSocialMedia() {
                     background:${isMe ? col.c : 'var(--bg2,var(--card-bg))'};
                     color:${isMe ? '#fff' : 'var(--text,var(--text-color))'};
                     font-size:13px;line-height:1.5;word-break:break-word;">
-                    ${m.text}
+                    ${esc(m.text)}
                   </div>
                   <span style="font-size:10px;color:var(--text3,var(--text-muted));margin-top:2px;padding:0 2px;">
-                    ${isMe ? 'Du' : displayName}
+                    ${isMe ? 'Du' : esc(displayName)}
                   </span>
                 </div>`;
               }).join('')
@@ -7382,7 +7471,7 @@ function kaRenderSocialMedia() {
               border-radius:10px;padding:12px 14px;transition:border-color .15s;"
               onmouseover="this.style.borderColor='var(--border2, var(--accent-color))'" onmouseout="this.style.borderColor='var(--border, var(--border-color))'">
               <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-                <span style="font-weight:600;font-size:14px;color:var(--text, var(--text-color));">${displayName}</span>
+                <span style="font-weight:600;font-size:14px;color:var(--text, var(--text-color));">${esc(displayName)}</span>
                 <span style="font-size:11px;color:${st.c};background:${st.bg};border:1px solid ${st.c}33;padding:2px 8px;border-radius:20px;">${st.label}</span>
                 ${date ? `<span style="font-size:11px;color:var(--text3, var(--text-muted));">${date}</span>` : ''}
                 ${msg.profilLink ? `<a href="${msg.profilLink}" target="_blank" style="font-size:11px;color:var(--text3,var(--text-muted));text-decoration:none;margin-left:auto;">🔗 Profil</a>` : ''}
@@ -7575,7 +7664,7 @@ function kaRenderKaChats() {
               title="KI-Antwort vorschlagen">
               <i class="ti ti-sparkles"></i> Antwort
             </button>
-            ${chat.url ? `<a href="${chat.url}" target="_blank" style="font-size:12px;color:var(--text2);text-decoration:none;border:1px solid var(--border2);border-radius:7px;padding:6px 9px;" title="Chat öffnen"><i class="ti ti-external-link"></i></a>` : ''}
+            ${chat.url ? `<a href="${/^https?:/i.test(chat.url) ? esc(chat.url) : '#'}" target="_blank" style="font-size:12px;color:var(--text2);text-decoration:none;border:1px solid var(--border2);border-radius:7px;padding:6px 9px;" title="Chat öffnen"><i class="ti ti-external-link"></i></a>` : ''}
             <button onclick="window.kaDeleteKaChat(${idx})"
               style="background:none;border:1px solid var(--border2);color:var(--text3);cursor:pointer;font-size:13px;padding:6px 9px;border-radius:7px;line-height:1;" title="Löschen">
               <i class="ti ti-trash"></i>
@@ -7608,58 +7697,46 @@ function kaRenderKaChats() {
   return statsBar + cards;
 }
 
-window.kaDeleteKaChat = function(idx) {
+window.kaDeleteKaChat = async function(idx) {
+  const chats = kaLoadKaChats();
+  const chat = chats[idx];
+  if (!chat || !confirm('Chat wirklich löschen?')) return;
+  const k = window.kaChatSchluessel(chat);
+  localStorage.setItem(KA_CHAT_KEY, JSON.stringify(chats.filter(c => window.kaChatSchluessel(c) !== k)));
+  window.kaOpenTab?.('chats');
+  // Auch in Erweiterung und Datenbank löschen, sonst kommt der Chat beim nächsten Laden zurück
+  window.dispatchEvent(new CustomEvent('ka_chat_geloescht', { detail: JSON.stringify({ url: chat.url, contactName: chat.contactName }) }));
   try {
-    const chats = kaLoadKaChats();
-    chats.splice(idx, 1);
-    localStorage.setItem(KA_CHAT_KEY, JSON.stringify(chats));
-    window.kaOpenTab?.('chats');
-  } catch {}
+    const snap = await getDocs(collection(kaDb, 'kaChats'));
+    await Promise.all(snap.docs.filter(d => window.kaChatSchluessel(d.data()) === k).map(d => deleteDoc(doc(kaDb, 'kaChats', d.id))));
+  } catch (e) { window.toast?.('Chat konnte in der Datenbank nicht gelöscht werden: ' + e.message, 'error'); }
 };
 
-window.kaKaSuggestReply = async function(idx) {
+// KI-Vorschlag: läuft über die Browser-Erweiterung, dort liegt auch der KI-Schlüssel
+window.kaKaSuggestReply = function(idx) {
   const box  = document.getElementById(`ka-reply-box-${idx}`);
   const area = document.getElementById(`ka-reply-text-${idx}`);
-  if (!box || !area) return;
+  const chat = kaLoadKaChats()[idx];
+  if (!box || !area || !chat) return;
   box.style.display = 'block';
-  area.value = 'Wird generiert…';
-  area.removeAttribute('readonly');
-
-  const chats = kaLoadKaChats();
-  const chat  = chats[idx];
-  if (!chat) { area.value = 'Chat nicht gefunden.'; return; }
-
-  const msgs = (chat.messages || []).slice(-10).map(m =>
-    `${m.sender === 'ich' ? 'Ich' : 'Kontakt'}: ${m.text}`
-  ).join('\n');
-
-  const prompt = `Du bist ein freundlicher Finanzberater, der auf Kleinanzeigen.de nach Mitarbeitern oder Mandanten sucht.
-Hier ist der bisherige Chat mit "${chat.contactName || 'der Person'}":
-
-${msgs || '(Noch keine Nachrichten)'}
-
-Schlage eine kurze, natürliche Antwortnachricht auf Deutsch vor (2-4 Sätze). Ziel: Interesse wecken, zum Gespräch einladen. Nur die Nachricht, kein Kommentar.`;
-
-  try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-6',
-        max_tokens: 300,
-        messages: [{ role: 'user', content: prompt }]
-      })
-    });
-    const data = await res.json();
-    area.value = data.content?.[0]?.text?.trim() || 'Kein Vorschlag generiert.';
-  } catch (e) {
-    area.value = 'Fehler beim Generieren: ' + e.message;
+  if (!document.documentElement.dataset.kaErweiterung) {
+    area.value = 'Dafür wird die Browser-Erweiterung ab Version 3 gebraucht. Bitte installieren und diese Seite neu laden.';
+    return;
   }
+  area.value = 'Vorschlag wird geschrieben …';
+  area.removeAttribute('readonly');
+  const id = Math.random().toString(36).slice(2);
+  let uhr;
+  const fertig = text => { clearTimeout(uhr); window.removeEventListener('ka_ki_antwort', hoeren); if (area.isConnected) area.value = text; };
+  const hoeren = e => { try { const a = JSON.parse(e.detail); if (a.id === id) fertig(a.text || a.fehler); } catch {} };
+  window.addEventListener('ka_ki_antwort', hoeren);
+  uhr = setTimeout(() => fertig('Keine Antwort von der Erweiterung. Bitte Seite neu laden und noch einmal versuchen.'), 30000);
+  window.dispatchEvent(new CustomEvent('ka_ki_anfrage', { detail: JSON.stringify({ id, verlauf: (chat.messages || []).slice(-10) }) }));
 };
 
 // Live-Update wenn Extension neuen KA-Chat speichert
 window.addEventListener('ka_kleinanzeigen_chat_updated', () => {
-  if (document.querySelector('.nav-item.active[data-page="kleinanzeigen"]')) {
+  if (document.querySelector('.nav-item.active[data-page="kleinanzeigen"]') && kaActiveTab === 'chats') {
     window.kaOpenTab?.('chats');
   }
 });
@@ -7750,7 +7827,7 @@ window.kaRenderSocialMedia = kaRenderSocialMedia;
 // (Kleinanzeigen-Tab UND der "Chats"-Tab im Social-Media-Panel)
 window.kaRefreshSocialMedia = function() {
   const html = kaRenderSocialMedia();
-  const ka = document.getElementById('ka-tab-content');
+  const ka = kaActiveTab === 'socialMedia' ? document.getElementById('ka-tab-content') : null;   // andere Reiter nicht überschreiben
   if (ka) ka.innerHTML = html;
   // Chats-Tab im Social-Media-Panel: Checkboxen + Plattform-Akkordeons einfügen
   const platBox = document.getElementById('smTabPlatforms');
@@ -7833,7 +7910,7 @@ window.kaSocialAddContact = async function(id) {
 
 // ── Init ───────────────────────────────────────────────────────
 // Firebase sofort starten — app.js lädt parallel, Firebase-SDK dedupliziert die App-Instanz
-kaInitFirebase();
+window.nachAnmeldung(kaInitFirebase);
 
 // pages-Eintrag ist bereits in app.js definiert (window.pages).
 // Kein separates Registrieren nötig – verhindert frühere setTimeout-Endlosschleife.

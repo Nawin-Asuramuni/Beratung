@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
+<meta name="robots" content="noindex">
   <meta charset="UTF-8" />
+  <link rel="stylesheet" href="schriften/schriften.css" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mitarbeiter-Terminbuchung – Unternehmensberatung</title>
   <meta name="theme-color" content="#0f1f3d" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.7.0/dist/tabler-icons.min.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="schriften/icons.css" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -210,6 +211,7 @@
     .not-found { text-align:center; padding:60px 20px; color:var(--text3); }
     .not-found i { font-size:48px; display:block; margin-bottom:14px; color:var(--gold); }
   </style>
+  <link rel="stylesheet" href="buchung.css" />
 </head>
 <body>
 
@@ -303,55 +305,11 @@
       <span style="font-size:11px;color:rgba(167,139,250,0.6);margin-left:2px;">– Dreier-Termin hinzufügen</span>
     </div>
     <p style="font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:12px;line-height:1.5;">
-      Falls dieser Termin einen Mandanten umfasst, kannst du ihn hier verknüpfen oder neu anlegen. Der Berater erhält dann eine Bestätigungsvorlage inkl. Mandantendaten.
+      Falls dieser Termin einen Mandanten umfasst, kannst du ihn hier eintragen. Ist er schon bekannt, wird er automatisch zugeordnet. Der Berater erhält dann eine Bestätigungsvorlage inkl. Mandantendaten.
     </p>
 
-    <!-- Toggle: bestehend suchen / neu eingeben -->
-    <div style="display:flex;gap:8px;margin-bottom:14px;">
-      <button id="mandantModeSearch" onclick="setMandantMode('search')" style="
-        flex:1;padding:8px 10px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;
-        font-family:inherit;border:1px solid rgba(139,92,246,0.5);
-        background:rgba(139,92,246,0.2);color:#a78bfa;transition:all .15s;">
-        <i class="ti ti-search"></i> Bestehenden suchen
-      </button>
-      <button id="mandantModeNew" onclick="setMandantMode('new')" style="
-        flex:1;padding:8px 10px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;
-        font-family:inherit;border:1px solid rgba(201,168,76,0.3);
-        background:transparent;color:rgba(201,168,76,0.7);transition:all .15s;">
-        <i class="ti ti-user-plus"></i> Neuen Mandanten
-      </button>
-    </div>
-
-    <!-- MODUS: Bestehenden suchen -->
-    <div id="mandantSearchWrap">
-      <div style="position:relative;">
-        <input type="text" id="mandantSearch"
-          placeholder="Name, Telefon oder E-Mail…"
-          autocomplete="off"
-          style="width:100%;background:rgba(22,40,72,0.8);border:1px solid rgba(139,92,246,0.3);color:#faf7f2;border-radius:8px;padding:9px 36px 9px 12px;font-size:13px;outline:none;font-family:inherit;transition:border-color .2s;"
-          onfocus="this.style.borderColor='rgba(139,92,246,0.7)'"
-          onblur="setTimeout(hideMandantResults,200)"
-          oninput="searchMandanten(this.value)"
-        />
-        <i class="ti ti-search" style="position:absolute;right:11px;top:50%;transform:translateY(-50%);color:rgba(139,92,246,0.45);font-size:15px;pointer-events:none;"></i>
-      </div>
-      <div id="mandantResults" style="display:none;background:rgba(15,31,61,0.98);border:1px solid rgba(139,92,246,0.3);border-top:none;border-radius:0 0 8px 8px;max-height:200px;overflow-y:auto;position:relative;z-index:10;"></div>
-      <div id="selectedMandantDisplay" style="display:none;margin-top:10px;">
-        <div style="display:flex;align-items:center;gap:10px;background:rgba(139,92,246,0.12);border:1px solid rgba(139,92,246,0.4);border-radius:8px;padding:10px 12px;">
-          <i class="ti ti-user-check" style="color:#8b5cf6;font-size:18px;flex-shrink:0;"></i>
-          <div style="flex:1;min-width:0;">
-            <div id="selectedMandantName" style="font-size:13px;font-weight:600;color:#e0d7ff;"></div>
-            <div id="selectedMandantSub" style="font-size:11px;color:rgba(167,139,250,0.65);margin-top:2px;"></div>
-          </div>
-          <button onclick="clearMandantSelection()" style="background:none;border:none;color:rgba(239,68,68,0.65);cursor:pointer;font-size:18px;padding:2px 4px;" title="Verknüpfung aufheben">
-            <i class="ti ti-x"></i>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- MODUS: Neuen Mandanten eingeben -->
-    <div id="mandantNewWrap" style="display:none;">
+    <input type="hidden" id="mandantMode" value="new" /><input type="hidden" id="linkedMandantId" /><input type="hidden" id="linkedMandantName" />
+    <div id="mandantNewWrap">
       <div class="form-grid" style="margin-top:4px;">
         <div class="field"><label>Vorname *</label><input type="text" id="m_vorname" placeholder="Max" /></div>
         <div class="field"><label>Nachname *</label><input type="text" id="m_nachname" placeholder="Mustermann" /></div>
@@ -366,9 +324,6 @@
       </div>
     </div>
 
-    <input type="hidden" id="linkedMandantId" value="" />
-    <input type="hidden" id="linkedMandantName" value="" />
-    <input type="hidden" id="mandantMode" value="search" />
   </div>
   <!-- ── Ende Mandanten-Feld ── -->
 
@@ -420,22 +375,13 @@
 </div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.3.1/firebase-app.js";
-import {
-  getFirestore, doc, getDoc, updateDoc, collection, addDoc, getDocs,
-  query, where, orderBy, serverTimestamp
-} from "https://www.gstatic.com/firebasejs/11.3.1/firebase-firestore.js";
+import { api, buchen, belegteZeiten } from "./api.js";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyBxiDftvsNOfElvrt8hhLaUA0HDoSyuK-g",
-  authDomain: "tracking-74513.firebaseapp.com",
-  projectId: "tracking-74513",
-  storageBucket: "tracking-74513.firebasestorage.app",
-  messagingSenderId: "621239887005",
-  appId: "1:621239887005:web:5b962abff5c9109a546074"
-};
-const fbApp = initializeApp(firebaseConfig);
-const db = getFirestore(fbApp);
+// Eingaben und Link-Parameter nie als HTML ausgeben
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"'`]/g, ch => '&#' + ch.charCodeAt(0) + ';');
+}
+
 
 let bookingLink = null, settings = null, takenSlots = [];
 let selectedApptType = null, selectedDate = null, selectedTime = null;
@@ -476,37 +422,15 @@ const isPersonalized = isStaffMode && (prefillData.vorname || prefillData.email 
 async function init() {
   if (!linkId) { showNotFound(); return; }
   try {
-    const linkDoc = await getDoc(doc(db, 'bookingLinks', linkId));
-    if (!linkDoc.exists()) { showNotFound(); return; }
-    bookingLink = { id: linkDoc.id, ...linkDoc.data() };
+    bookingLink = await api('/link/' + encodeURIComponent(linkId));
   } catch(e) { showNotFound(); return; }
 
   try {
-    const settingsDoc = await getDoc(doc(db, 'publicSettings', 'main'));
-    if (settingsDoc.exists()) settings = settingsDoc.data();
+    settings = await api('/einstellungen');
   } catch(e) { settings = {}; }
 
-  // Firestore-Slots laden (Tracker-Termine) – inkl. Dauer
-  try {
-    // Lokalzeit verwenden, da datetime-Felder ebenfalls in Lokalzeit gespeichert werden
-    const nowLocal = new Date();
-    const toLocal  = new Date(Date.now() + 90 * 86400000);
-    const toLocalISO = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    const from = toLocalISO(nowLocal);
-    const to   = toLocalISO(toLocal);
-    const q = query(collection(db, 'callSlots'), where('datetime', '>=', from), where('datetime', '<=', to));
-    const snap = await getDocs(q);
-    takenSlots = snap.docs.map(d => ({
-      datetime: d.data().datetime,
-      duration: d.data().apptDuration || 30   // gebuchte Dauer in Minuten
-    }));
-  } catch(e) { takenSlots = []; }
-
-  // Google Kalender-Ereignisse laden und als belegte Slots hinzufügen
-  try {
-    const gcalSlots = await loadGoogleCalendarBusySlots(settings);
-    takenSlots = [...takenSlots, ...gcalSlots];
-  } catch(e) { console.warn('Google Kalender konnte nicht geladen werden:', e.message); }
+  // Belegte Zeiten (Tracker und Google-Kalender) – der Server liefert nur Uhrzeiten, keine Namen
+  takenSlots = await belegteZeiten(90);
 
   // ── Mitarbeiter-Modus: Topbar-Anpassung ──────────────────────────────
   if (isStaffMode) {
@@ -559,7 +483,7 @@ async function init() {
     banner.innerHTML = `
       <i class="ti ti-users" style="font-size:18px;flex-shrink:0;"></i>
       <div>
-        <strong>Interner Terminbereich</strong>${isPersonalized ? ` – personalisiert für <strong>${prefillData.vorname} ${prefillData.nachname}</strong>` : ''}
+        <strong>Interner Terminbereich</strong>${isPersonalized ? ` – personalisiert für <strong>${esc(prefillData.vorname)} ${esc(prefillData.nachname)}</strong>` : ''}
         <div style="font-size:11px;opacity:0.75;margin-top:1px;">
           Dieser Link ist ausschließlich für interne Mitarbeiter-Termine.
         </div>
@@ -762,7 +686,7 @@ function renderTimeSlots(y, m, d) {
   }
   const now = new Date(); const slots = [];
   for (let t = startMin; t + dur <= endMin; t += 30) {
-    if (t >= breakStart && t < breakEnd) continue;
+    if (t < breakEnd && t + dur > breakStart) continue;
     const slotH = Math.floor(t/60), slotMin = t%60;
     const timeStr = `${pad(slotH)}:${pad(slotMin)}`;
     const isoStr  = `${y}-${pad(m+1)}-${pad(d)}T${timeStr}`;
@@ -845,19 +769,19 @@ function buildSummary() {
     <div class="summary-row"><span class="summary-key">Terminart</span><span class="summary-val" style="color:${selectedApptType.color}">${selectedApptType.name} · ${selectedApptType.duration} Min.</span></div>
     <div class="summary-row"><span class="summary-key">Datum</span><span class="summary-val">${formatDateDE(y,m,d)}</span></div>
     <div class="summary-row"><span class="summary-key">Uhrzeit</span><span class="summary-val">${selectedTime} Uhr</span></div>
-    <div class="summary-row"><span class="summary-key">Name</span><span class="summary-val">${$('b_vorname').value.trim()} ${$('b_nachname').value.trim()}</span></div>
-    <div class="summary-row"><span class="summary-key">Telefon</span><span class="summary-val">${$('b_telefon').value.trim()}</span></div>
-    ${$('b_email').value.trim() ? `<div class="summary-row"><span class="summary-key">E-Mail</span><span class="summary-val">${$('b_email').value.trim()}</span></div>` : ''}
-    ${$('b_thema').value.trim() ? `<div class="summary-row"><span class="summary-key">Thema</span><span class="summary-val">${$('b_thema').value.trim()}</span></div>` : ''}
-    ${$('b_notizen').value.trim() ? `<div class="summary-row"><span class="summary-key">Nachricht</span><span class="summary-val">${$('b_notizen').value.trim()}</span></div>` : ''}
+    <div class="summary-row"><span class="summary-key">Name</span><span class="summary-val">${esc($('b_vorname').value.trim())} ${esc($('b_nachname').value.trim())}</span></div>
+    <div class="summary-row"><span class="summary-key">Telefon</span><span class="summary-val">${esc($('b_telefon').value.trim())}</span></div>
+    ${$('b_email').value.trim() ? `<div class="summary-row"><span class="summary-key">E-Mail</span><span class="summary-val">${esc($('b_email').value.trim())}</span></div>` : ''}
+    ${$('b_thema').value.trim() ? `<div class="summary-row"><span class="summary-key">Thema</span><span class="summary-val">${esc($('b_thema').value.trim())}</span></div>` : ''}
+    ${$('b_notizen').value.trim() ? `<div class="summary-row"><span class="summary-key">Nachricht</span><span class="summary-val">${esc($('b_notizen').value.trim())}</span></div>` : ''}
     ${mandantName ? `
     <div style="border-top:1px solid rgba(139,92,246,0.2);margin-top:8px;padding-top:8px;">
       <div class="summary-row">
         <span class="summary-key" style="color:#a78bfa;">👥 Dreier-Termin mit</span>
-        <span class="summary-val" style="color:#a78bfa;font-weight:600;">${mandantName}${isNewMandant ? ' <span style="font-size:10px;background:rgba(201,168,76,0.15);color:var(--gold);border-radius:4px;padding:1px 5px;">Neu</span>' : ''}</span>
+        <span class="summary-val" style="color:#a78bfa;font-weight:600;">${esc(mandantName)}${isNewMandant ? ' <span style="font-size:10px;background:rgba(201,168,76,0.15);color:var(--gold);border-radius:4px;padding:1px 5px;">Neu</span>' : ''}</span>
       </div>
-      ${mandantTel ? `<div class="summary-row"><span class="summary-key" style="color:#a78bfa;">Telefon</span><span class="summary-val">${mandantTel}</span></div>` : ''}
-      ${mandantEmail ? `<div class="summary-row"><span class="summary-key" style="color:#a78bfa;">E-Mail</span><span class="summary-val">${mandantEmail}</span></div>` : ''}
+      ${mandantTel ? `<div class="summary-row"><span class="summary-key" style="color:#a78bfa;">Telefon</span><span class="summary-val">${esc(mandantTel)}</span></div>` : ''}
+      ${mandantEmail ? `<div class="summary-row"><span class="summary-key" style="color:#a78bfa;">E-Mail</span><span class="summary-val">${esc(mandantEmail)}</span></div>` : ''}
     </div>` : ''}
   `;
 }
@@ -898,111 +822,11 @@ $('submitBtn').addEventListener('click', async () => {
   } : null;
 
   try {
-    // ── 0. Neuen Mandanten in Firestore anlegen (falls "Neu"-Modus) ───────────
-    let resolvedMandantId   = linkedMandantId;
-    let resolvedMandantName = linkedMandantName;
-    if (newMandant) {
-      try {
-        const mandantRef = await addDoc(collection(db, 'contacts'), {
-          ...newMandant,
-          status: 'Neu',
-          contactCategory: 'mandantMitarbeiter',
-          history: [],
-          createdAt: serverTimestamp(),
-          createdViaStaffBooking: true,
-        });
-        resolvedMandantId   = mandantRef.id;
-        resolvedMandantName = newMandant.vorname + ' ' + newMandant.nachname;
-      } catch(e) {
-        console.warn('Mandant konnte nicht in Firestore angelegt werden:', e.message);
-        // Trotzdem weitermachen – Daten werden redundant am Slot gespeichert
-        resolvedMandantName = newMandant.vorname + ' ' + newMandant.nachname;
-      }
-    }
-    // ── 1. Kontakt anlegen oder vorhandenen wiederfinden ──────────────────────────
-    // Eigener try/catch: schlägt die Kontaktanlage wegen Firestore-Berechtigungen
-    // fehl, wird der Termin-Slot trotzdem gespeichert (mit Kontaktdaten redundant).
-    let contactId = bookingLink.contactId || null;
-    try {
-      if (!contactId && telefon) {
-        // Duplikat-Check via Telefon
-        try {
-          const existing = await getDocs(query(collection(db,'contacts'), where('telefon','==',telefon)));
-          if (!existing.empty) {
-            contactId = existing.docs[0].id;
-            const existingData = existing.docs[0].data();
-            await updateDoc(doc(db,'contacts', contactId), {
-              status: 'Neu',
-              history: [
-                ...(existingData.history || []),
-                { type:'anfrage', datetime:iso, note:`[Online-Anfrage] ${selectedApptType.name}${notizen?' – '+notizen:''}`, followup:null }
-              ],
-            });
-          }
-        } catch(_) { /* getDocs fehlgeschlagen – weiter zur Neuanlage */ }
-      }
-      if (!contactId) {
-        // Neuer Kontakt anlegen
-        const ref = await addDoc(collection(db,'contacts'), {
-          vorname, nachname, telefon, email, ort,
-          thema: thema || selectedApptType.name,
-          quelle: 'Buchungslink',
-          status: 'Neu',
-          notizen,
-          createdAt: serverTimestamp(),
-          history: [{ type:'anfrage', datetime:iso, note:`[Online-Anfrage] ${selectedApptType.name}${notizen?' – '+notizen:''}`, followup:null }]
-        });
-        contactId = ref.id;
-      }
-    } catch(contactErr) {
-      // Firestore-Berechtigungen verweigern Gäste-Write auf contacts
-      // → Fallback: Kontaktdaten in bookingRequests sichern (für Gäste offen)
-      console.warn('contacts-Write verweigert:', contactErr.code, contactErr.message);
-      try {
-        await addDoc(collection(db,'bookingRequests'), {
-          vorname, nachname, telefon, email, ort,
-          thema: thema || selectedApptType.name,
-          quelle: 'Buchungslink',
-          status: 'Neu',
-          notizen,
-          bookingDatetime: iso,
-          source: 'booking-contact-fallback',
-          createdAt: serverTimestamp(),
-        });
-      } catch(fbErr) {
-        console.warn('bookingRequests-Fallback fehlgeschlagen:', fbErr.message);
-      }
-      contactId = null;
-    }
-
-    // ── 2. Termin-Anfrage speichern (type:'anfrage', noch nicht bestätigt) ────────
-    const staffColor = '#8b5cf6';
-    await addDoc(collection(db,'callSlots'), {
-      contactId,
-      datetime: iso,
-      type: 'anfrage',
-      status: 'anfrage',
-      confirmedAt: null,
-      apptType: selectedApptType.name,
-      apptDuration: selectedApptType.duration,
-      apptColor: isStaffMode ? staffColor : selectedApptType.color,
-      isStaff: isStaffMode,
-      staffMitarbeiterId: prefillData.id || null,
-      note: isStaffMode
-        ? `[Mitarbeiter-Termin] ${vorname} ${nachname}${notizen?' – '+notizen:''}`
-        : `Online-Anfrage: ${vorname} ${nachname}${notizen?' – '+notizen:''}`,
-      vorname, nachname, telefon, email, ort,
-      thema: thema || selectedApptType.name,
-      notizen,
-      bookedViaLink: true,
-      linkId,
-      // Mandanten-Verknüpfung (bestehend oder neu angelegt)
-      linkedMandantId:   resolvedMandantId   || null,
-      linkedMandantName: resolvedMandantName || null,
-      isThreeway:        !!(resolvedMandantId || resolvedMandantName),
-      // Volle Mandantendaten redundant mitschreiben (für Bestätigung ohne Join)
-      linkedMandantData: newMandant || null,
-      createdAt: serverTimestamp(),
+    await buchen({
+      art: 'mitarbeiter', linkId, datetime: iso.slice(0, 16), mitarbeiterId: prefillData.id,
+      apptType: selectedApptType.name, dauer: selectedApptType.duration,
+      vorname, nachname, telefon, email, ort, thema, notizen,
+      mandant: newMandant,
     });
 
     document.querySelectorAll('.step-content').forEach(el => el.classList.remove('active'));
@@ -1012,179 +836,15 @@ $('submitBtn').addEventListener('click', async () => {
 
   } catch(e) {
     console.error(e);
+    $('submitError').textContent = e.message;
     $('submitError').classList.remove('hidden');
     $('submitBtn').disabled = false;
     $('submitBtn').innerHTML = '<i class="ti ti-send"></i> Termin anfragen';
   }
 });
 
-// ── Google Kalender: belegte Zeiten als ISO-Strings laden ──
-async function loadGoogleCalendarBusySlots(settings) {
-  if (!settings) return [];
-  const calendars = [
-    { id: settings.gcalId,  key: settings.gcalKey  },
-    { id: settings.gcalId2, key: settings.gcalKey2 },
-  ].filter(c => c.id && c.key);
-  if (calendars.length === 0) return [];
 
-  const timeMin = new Date().toISOString();
-  const timeMax = new Date(Date.now() + 90 * 86400000).toISOString();
-  const busyIsos = [];
-
-  for (const cal of calendars) {
-    try {
-      const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal.id)}/events`
-        + `?key=${cal.key}&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}`
-        + `&singleEvents=true&orderBy=startTime&maxResults=250`;
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      const data = await res.json();
-      for (const ev of data.items || []) {
-        // Ganztägige Events: ganzen Tag sperren (als 30-Min-Blöcke)
-        if (ev.start?.date && !ev.start?.dateTime) {
-          const startDay = new Date(ev.start.date);
-          const endDay   = new Date(ev.end?.date || ev.start.date);
-          for (let d = new Date(startDay); d < endDay; d.setDate(d.getDate() + 1)) {
-            for (let h = 0; h < 24; h++) {
-              for (const mm of [0, 30]) {
-                const iso = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(h)}:${pad(mm)}`;
-                busyIsos.push({ datetime: iso, duration: 30 });
-              }
-            }
-          }
-          continue;
-        }
-        // Timed events: exakten Zeitraum mit echter Dauer speichern
-        if (ev.start?.dateTime) {
-          const start = new Date(ev.start.dateTime);
-          const end   = new Date(ev.end?.dateTime || ev.start.dateTime);
-          const durationMin = Math.max(30, Math.ceil((end - start) / 60000));
-          const iso = `${start.getFullYear()}-${pad(start.getMonth()+1)}-${pad(start.getDate())}T${pad(start.getHours())}:${pad(start.getMinutes())}`;
-          busyIsos.push({ datetime: iso, duration: durationMin });
-        }
-      }
-    } catch(e) {
-      console.warn(`GCal busy load fehlgeschlagen (${cal.id}):`, e.message);
-    }
-  }
-  return busyIsos;
-}
-
-// ── Mandanten-Suche ──────────────────────────────────────────────────────────
-let _allMandanten = [];
-let _mandantSearchTimer = null;
-
-async function loadMandantenForSearch() {
-  try {
-    const snap = await getDocs(query(collection(db, 'contacts'), orderBy('createdAt', 'desc')));
-    _allMandanten = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  } catch(e) {
-    console.warn('Mandanten-Lade-Fehler:', e.message);
-    _allMandanten = [];
-  }
-}
-
-// ── Mandanten-Modus umschalten ───────────────────────────────────────────────
-window.setMandantMode = function(mode) {
-  $('mandantMode').value = mode;
-  const btnSearch = $('mandantModeSearch');
-  const btnNew    = $('mandantModeNew');
-  const wrapSearch = $('mandantSearchWrap');
-  const wrapNew    = $('mandantNewWrap');
-
-  if (mode === 'search') {
-    btnSearch.style.background = 'rgba(139,92,246,0.2)';
-    btnSearch.style.color = '#a78bfa';
-    btnNew.style.background = 'transparent';
-    btnNew.style.color = 'rgba(201,168,76,0.7)';
-    wrapSearch.style.display = 'block';
-    wrapNew.style.display = 'none';
-    // Clear new-mandant fields
-    ['m_vorname','m_nachname','m_telefon','m_email','m_ort','m_thema','m_notizen'].forEach(id => {
-      const el = $(id); if (el) el.value = '';
-    });
-  } else {
-    btnNew.style.background = 'rgba(201,168,76,0.15)';
-    btnNew.style.color = 'var(--gold)';
-    btnSearch.style.background = 'transparent';
-    btnSearch.style.color = 'rgba(139,92,246,0.6)';
-    wrapNew.style.display = 'block';
-    wrapSearch.style.display = 'none';
-    // Clear search selection
-    $('linkedMandantId').value = '';
-    $('linkedMandantName').value = '';
-    $('selectedMandantDisplay').style.display = 'none';
-    $('mandantSearch').value = '';
-  }
-};
-
-window.searchMandanten = function(val) {
-  clearTimeout(_mandantSearchTimer);
-  const resultsEl = $('mandantResults');
-  if (!val.trim()) { if (resultsEl) resultsEl.style.display = 'none'; return; }
-  if (_allMandanten.length === 0) {
-    if (resultsEl) {
-      resultsEl.style.display = 'block';
-      resultsEl.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:rgba(255,255,255,0.4);">Wird geladen…</div>';
-    }
-    loadMandantenForSearch().then(() => _doMandantSearch(val));
-    return;
-  }
-  _mandantSearchTimer = setTimeout(() => _doMandantSearch(val), 120);
-};
-
-function _doMandantSearch(val) {
-  const resultsEl = $('mandantResults');
-  if (!resultsEl) return;
-  const q = val.toLowerCase();
-  const found = _allMandanten.filter(c =>
-    `${c.vorname} ${c.nachname} ${c.telefon||''} ${c.email||''} ${c.ort||''}`.toLowerCase().includes(q)
-  ).slice(0, 8);
-
-  resultsEl.style.display = 'block';
-  if (!found.length) {
-    resultsEl.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:rgba(255,255,255,0.4);">Keine Mandanten gefunden.</div>';
-    return;
-  }
-  resultsEl.innerHTML = found.map(c => {
-    const safeName = (c.vorname + ' ' + c.nachname).replace(/'/g, "\\'");
-    const safeTel  = (c.telefon  || '').replace(/'/g, "\\'");
-    const safeEmail= (c.email    || '').replace(/'/g, "\\'");
-    const safeOrt  = (c.ort      || '').replace(/'/g, "\\'");
-    const sub = [c.telefon, c.email, c.ort].filter(Boolean).join(' · ');
-    return `
-      <div onclick="selectMandant('${c.id}','${safeName}','${safeTel}','${safeEmail}','${safeOrt}')"
-        style="padding:9px 12px;cursor:pointer;border-bottom:1px solid rgba(139,92,246,0.1);transition:background .12s;"
-        onmouseover="this.style.background='rgba(139,92,246,0.15)'"
-        onmouseout="this.style.background='transparent'">
-        <div style="font-size:13px;font-weight:600;color:#e0d7ff;">${c.vorname} ${c.nachname}</div>
-        <div style="font-size:11px;color:rgba(167,139,250,0.65);margin-top:2px;">${sub}</div>
-      </div>`;
-  }).join('');
-}
-
-window.selectMandant = function(id, name, telefon, email, ort) {
-  $('linkedMandantId').value   = id;
-  $('linkedMandantName').value = name;
-  $('mandantSearch').value     = '';
-  $('mandantResults').style.display = 'none';
-  $('selectedMandantName').textContent = name;
-  $('selectedMandantSub').textContent  = [telefon, email, ort].filter(Boolean).join(' · ') || '—';
-  $('selectedMandantDisplay').style.display = 'block';
-};
-
-window.clearMandantSelection = function() {
-  $('linkedMandantId').value   = '';
-  $('linkedMandantName').value = '';
-  $('selectedMandantDisplay').style.display = 'none';
-  $('mandantSearch').value = '';
-};
-
-window.hideMandantResults = function() {
-  const el = $('mandantResults');
-  if (el) el.style.display = 'none';
-};
-// ── Ende Mandanten-Suche ──────────────────────────────────────────────────────
+// ── Mandant: nur neu eingeben, der Server erkennt vorhandene Kontakte selbst ──────────────────────────────────────────────────────
 
 init();
 

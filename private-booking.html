@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
+<meta name="robots" content="noindex">
   <meta charset="UTF-8" />
+  <link rel="stylesheet" href="schriften/schriften.css" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Privater Termin</title>
   <meta name="theme-color" content="#0f1f3d" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.7.0/dist/tabler-icons.min.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="schriften/icons.css" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -212,6 +213,7 @@
     }
     .hint-chip:hover { background:rgba(201,168,76,0.18); color:var(--gold); border-color:var(--border2); }
   </style>
+  <link rel="stylesheet" href="buchung.css" />
 </head>
 <body>
 
@@ -379,22 +381,13 @@
 </div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
-import {
-  getFirestore, doc, getDoc, collection, addDoc, getDocs,
-  query, where, serverTimestamp
-} from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+import { api, buchen, belegteZeiten } from "./api.js";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyBxiDftvsNOfElvrt8hhLaUA0HDoSyuK-g",
-  authDomain: "tracking-74513.firebaseapp.com",
-  projectId: "tracking-74513",
-  storageBucket: "tracking-74513.firebasestorage.app",
-  messagingSenderId: "621239887005",
-  appId: "1:621239887005:web:5b962abff5c9109a546074"
-};
-const fbApp = initializeApp(firebaseConfig);
-const db = getFirestore(fbApp);
+// Eingaben und Link-Parameter nie als HTML ausgeben
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"'`]/g, ch => '&#' + ch.charCodeAt(0) + ';');
+}
+
 
 // ── Zeitzonen-sicheres Pad ──
 const pad = n => String(n).padStart(2,'0');
@@ -423,31 +416,11 @@ async function init() {
   // publicSettings für Google Kalender Keys
   let settings = {};
   try {
-    const settingsDoc = await getDoc(doc(db, 'publicSettings', 'main'));
-    if (settingsDoc.exists()) settings = settingsDoc.data();
+    settings = await api('/einstellungen');
   } catch(e) { /* ohne Settings weitermachen */ }
 
-  // Bestehende callSlots laden (Kollisionscheck)
-  try {
-    const from = new Date().toISOString().slice(0,16);
-    const to   = new Date(Date.now() + 180 * 86400000).toISOString().slice(0,16);
-    const q = query(
-      collection(db, 'callSlots'),
-      where('datetime', '>=', from),
-      where('datetime', '<=', to)
-    );
-    const snap = await getDocs(q);
-    takenSlots = snap.docs.map(d => ({
-      datetime: d.data().datetime,
-      duration: d.data().apptDuration || 60
-    }));
-  } catch(e) { takenSlots = []; }
-
-  // Google Kalender laden
-  try {
-    const gcalSlots = await loadGoogleCalendarBusySlots(settings);
-    takenSlots = [...takenSlots, ...gcalSlots];
-  } catch(e) { console.warn('GCal:', e.message); }
+  // Belegte Zeiten (Tracker und Google-Kalender) – der Server liefert nur Uhrzeiten, keine Namen
+  takenSlots = await belegteZeiten(180);
 
   initCalendar();
   $('loadingScreen').classList.add('hidden');
@@ -679,12 +652,12 @@ function buildSummary() {
     ? (durM > 0 ? `${durH} Std ${durM} Min` : `${durH} Std`)
     : `${SLOT_DURATION} Min`;
   $('summaryBox').innerHTML = `
-    <div class="summary-row"><span class="summary-key">Vorhaben</span><span class="summary-val">${akt}</span></div>
+    <div class="summary-row"><span class="summary-key">Vorhaben</span><span class="summary-val">${esc(akt)}</span></div>
     <div class="summary-row"><span class="summary-key">Dauer</span><span class="summary-val">${durLabel}</span></div>
     <div class="summary-row"><span class="summary-key">Datum</span><span class="summary-val">${formatDateDE(y,m,d)}</span></div>
     <div class="summary-row"><span class="summary-key">Uhrzeit</span><span class="summary-val">${selectedTime} Uhr</span></div>
-    <div class="summary-row"><span class="summary-key">Name</span><span class="summary-val">${name}</span></div>
-    ${telefon ? `<div class="summary-row"><span class="summary-key">Telefon</span><span class="summary-val">${telefon}</span></div>` : ''}
+    <div class="summary-row"><span class="summary-key">Name</span><span class="summary-val">${esc(name)}</span></div>
+    ${telefon ? `<div class="summary-row"><span class="summary-key">Telefon</span><span class="summary-val">${esc(telefon)}</span></div>` : ''}
   `;
 }
 
@@ -711,86 +684,14 @@ $('submitBtn').addEventListener('click', async () => {
   const nachname  = nameParts.slice(1).join(' ') || '';
 
   try {
-    // ── 1. Kontakt in contacts-Collection anlegen (best-effort) ──────────────────
-    // Schlägt bei Firestore-Berechtigungsfehler still fehl – der Slot wird trotzdem gespeichert.
-    // type:'private' → strikte Datentrennung von Mandanten-Kontakten (type:'business')
-    let contactId = null;
-    // ── Kontaktdaten für das callSlot-Dokument (werden immer mitgespeichert) ──
-    const contactPayload = {
-      vorname,
-      nachname,
-      telefon: telefon || '',
-      email:   '',
-      ort:     '',
-      thema:   akt,
-      quelle:  'Privates Buchungsformular',
-      status:  'Neu',
-      type:    'private',
-      notizen: '',
-      privateContact: true,
-      createdAt: serverTimestamp(),
-      history: [{
-        type: 'anfrage',
-        datetime: iso,
-        note: `[Private Anfrage] ${akt}`,
-        followup: null,
-      }],
-    };
-    try {
-      // Erst: Duplikat-Check über Telefonnummer (falls angegeben)
-      if (telefon) {
-        try {
-          const existing = await getDocs(query(collection(db, 'contacts'), where('telefon', '==', telefon)));
-          if (!existing.empty) contactId = existing.docs[0].id;
-        } catch(_) { /* getDocs schlägt fehl → weiter zur Neuanlage */ }
-      }
-      // Neuanlage falls kein bestehender Kontakt gefunden
-      if (!contactId) {
-        const ref = await addDoc(collection(db, 'contacts'), contactPayload);
-        contactId = ref.id;
-        console.log('Kontakt angelegt:', contactId);
-      }
-    } catch (contactErr) {
-      // Berechtigungsfehler (Firestore Security Rules erlauben keinen Gäste-Write auf contacts)
-      // → Kontaktdaten werden trotzdem im callSlot gespeichert (contactSnapshot-Feld)
-      // → Lösung: Firestore Rule anpassen (siehe Kommentar unten) oder bookingRequests nutzen
-      console.warn('contacts-Write verweigert:', contactErr.code, contactErr.message);
-      // Fallback: Kontaktdaten direkt in bookingRequests sichern (keine Auth nötig)
-      try {
-        const fallbackRef = await addDoc(collection(db, 'bookingRequests'), {
-          ...contactPayload,
-          source: 'private-booking-contact-fallback',
-          bookingDatetime: iso,
-        });
-        console.log('Kontakt als bookingRequest gesichert:', fallbackRef.id);
-      } catch(fbErr) {
-        console.warn('Auch bookingRequests-Fallback fehlgeschlagen:', fbErr.message);
-      }
-      contactId = null;
-    }
-
-    // ── 2. Termin-Anfrage speichern (type:'anfrage', noch nicht bestätigt) ────────
-    // privateBooking:true → strikte Datentrennung von Mandanten-Anfragen
-    await addDoc(collection(db, 'callSlots'), {
-      datetime:       iso,
-      type:           'anfrage',
-      status:         'anfrage',
-      apptType:       akt,
-      apptDuration:   SLOT_DURATION,
-      apptColor:      '#c9a84c',
-      note:           `Private Anfrage: ${name} – ${akt}`,
-      privateBooking: true,
-      bookedBy:       name,
-      vorname,
-      nachname,
-      telefon:        telefon || '',
-      contactId:      contactId || null,
-      createdAt:      serverTimestamp(),
+    await buchen({
+      art: 'privat', datetime: iso.slice(0, 16), dauer: SLOT_DURATION, apptType: akt,
+      vorname, nachname, telefon,
     });
 
     $('successMsg').innerHTML =
-      `<strong style="color:var(--gold);">${name}</strong> hat einen Termin für
-       <strong style="color:var(--gold);">${akt}</strong> angefragt –
+      `<strong style="color:var(--gold);">${esc(name)}</strong> hat einen Termin für
+       <strong style="color:var(--gold);">${esc(akt)}</strong> angefragt –
        am ${formatDateDE(y, m, d)} um ${selectedTime} Uhr.<br><br>
        <span style="color:var(--text3);font-size:12px;">Der Termin wird bestätigt, sobald er genehmigt wurde.</span>`;
 
@@ -801,6 +702,7 @@ $('submitBtn').addEventListener('click', async () => {
 
   } catch(e) {
     console.error(e);
+    $('submitError').textContent = e.message;
     $('submitError').classList.remove('hidden');
     $('submitBtn').disabled = false;
     $('submitBtn').innerHTML = '<i class="ti ti-calendar-plus"></i> Termin anfragen';
@@ -808,56 +710,6 @@ $('submitBtn').addEventListener('click', async () => {
 });
 
 // ── Google Kalender: belegte Slots laden ──
-async function loadGoogleCalendarBusySlots(settings) {
-  if (!settings) return [];
-  const calendars = [
-    { id: settings.gcalId,  key: settings.gcalKey  },
-    { id: settings.gcalId2, key: settings.gcalKey2 },
-  ].filter(c => c.id && c.key);
-  if (calendars.length === 0) return [];
-
-  const timeMin = new Date().toISOString();
-  const timeMax = new Date(Date.now() + 180 * 86400000).toISOString();
-  const busyIsos = [];
-
-  for (const cal of calendars) {
-    try {
-      const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal.id)}/events`
-        + `?key=${cal.key}&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}`
-        + `&singleEvents=true&orderBy=startTime&maxResults=500`;
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      const data = await res.json();
-      for (const ev of data.items || []) {
-        // Ganztägige Events → ganzen Tag sperren
-        if (ev.start?.date && !ev.start?.dateTime) {
-          const startDay = new Date(ev.start.date);
-          const endDay   = new Date(ev.end?.date || ev.start.date);
-          for (let dd = new Date(startDay); dd < endDay; dd.setDate(dd.getDate() + 1)) {
-            for (let h = 0; h < 24; h++) {
-              for (const mm of [0, 30]) {
-                const iso = `${dd.getFullYear()}-${pad(dd.getMonth()+1)}-${pad(dd.getDate())}T${pad(h)}:${pad(mm)}`;
-                busyIsos.push({ datetime: iso, duration: 30 });
-              }
-            }
-          }
-          continue;
-        }
-        // Timed Events
-        if (ev.start?.dateTime) {
-          const start = new Date(ev.start.dateTime);
-          const end   = new Date(ev.end?.dateTime || ev.start.dateTime);
-          const durationMin = Math.max(30, Math.ceil((end - start) / 60000));
-          const iso = `${start.getFullYear()}-${pad(start.getMonth()+1)}-${pad(start.getDate())}T${pad(start.getHours())}:${pad(start.getMinutes())}`;
-          busyIsos.push({ datetime: iso, duration: durationMin });
-        }
-      }
-    } catch(e) {
-      console.warn(`GCal busy load fehlgeschlagen (${cal.id}):`, e.message);
-    }
-  }
-  return busyIsos;
-}
 
 init();
 

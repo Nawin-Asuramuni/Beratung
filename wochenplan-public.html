@@ -1,729 +1,146 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
+<meta name="robots" content="noindex">
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Wochenübersicht</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Wochenplan</title>
+  <link rel="stylesheet" href="schriften/schriften.css" />
+  <link rel="icon" href="icon-192.png" />
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    :root {
-      --ink:       #1a1a2e;
-      --ink2:      #3a3a5c;
-      --ink3:      #7a7a9a;
-      --gold:      #b8973c;
-      --gold-soft: #e8d89c;
-      --cream:     #f8f5ef;
-      --cream2:    #f0ece3;
-      --line:      rgba(26,26,46,0.12);
-      --shadow:    0 2px 24px rgba(26,26,46,0.08);
-
-      --mandant:   #1a4a7a;
-      --privat:    #7a3a5c;
-      --staff:     #3a5c2a;
-      --mandant-m: #6a3a1a;
-    }
-
-    body {
-      background: var(--cream);
-      color: var(--ink);
-      font-family: 'DM Mono', monospace;
-      min-height: 100vh;
-      background-image:
-        radial-gradient(ellipse at 10% 0%, rgba(184,151,60,0.06) 0%, transparent 60%),
-        radial-gradient(ellipse at 90% 100%, rgba(26,74,122,0.05) 0%, transparent 60%);
-    }
-
-    /* ── LOGIN ── */
-    #loginScreen {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-    }
-
-    .login-card {
-      background: #fff;
-      border: 1px solid var(--line);
-      border-top: 3px solid var(--gold);
-      padding: 48px 40px;
-      max-width: 400px;
-      width: 100%;
-      box-shadow: var(--shadow);
-    }
-
-    .login-eyebrow {
-      font-family: 'DM Mono', monospace;
-      font-size: 10px;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--gold);
-      margin-bottom: 12px;
-    }
-
-    .login-title {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 28px;
-      font-weight: 500;
-      color: var(--ink);
-      line-height: 1.2;
-      margin-bottom: 8px;
-    }
-
-    .login-sub {
-      font-size: 11px;
-      color: var(--ink3);
-      margin-bottom: 32px;
-      line-height: 1.5;
-    }
-
-    .login-label {
-      font-size: 10px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--ink2);
-      display: block;
-      margin-bottom: 8px;
-    }
-
-    .login-input {
-      width: 100%;
-      padding: 12px 16px;
-      border: 1px solid var(--line);
-      background: var(--cream);
-      font-family: 'DM Mono', monospace;
-      font-size: 14px;
-      color: var(--ink);
-      outline: none;
-      transition: border-color 0.2s;
-      letter-spacing: 0.08em;
-    }
-    .login-input:focus { border-color: var(--gold); }
-
-    .login-btn {
-      width: 100%;
-      margin-top: 20px;
-      padding: 13px;
-      background: var(--ink);
-      color: #fff;
-      font-family: 'DM Mono', monospace;
-      font-size: 11px;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      border: none;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-    .login-btn:hover { background: var(--gold); }
-
-    .login-error {
-      margin-top: 14px;
-      font-size: 11px;
-      color: #c0392b;
-      text-align: center;
-      display: none;
-    }
-
-    /* ── MAIN ── */
-    #mainScreen { display: none; }
-
-    .top-bar {
-      background: var(--ink);
-      color: #fff;
-      padding: 0 32px;
-      height: 56px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .top-bar-brand {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 16px;
-      font-weight: 400;
-      letter-spacing: 0.06em;
-      color: var(--gold-soft);
-    }
-
-    .top-bar-meta {
-      font-size: 10px;
-      letter-spacing: 0.12em;
-      color: rgba(255,255,255,0.45);
-      text-transform: uppercase;
-    }
-
-    .week-nav {
-      background: #fff;
-      border-bottom: 1px solid var(--line);
-      padding: 0 32px;
-      height: 48px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .week-nav-btn {
-      background: none;
-      border: 1px solid var(--line);
-      padding: 6px 14px;
-      font-family: 'DM Mono', monospace;
-      font-size: 11px;
-      color: var(--ink2);
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-    .week-nav-btn:hover { border-color: var(--gold); color: var(--gold); }
-
-    .week-label {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 17px;
-      font-weight: 500;
-      color: var(--ink);
-    }
-
-    .week-sub {
-      font-size: 10px;
-      color: var(--ink3);
-      letter-spacing: 0.08em;
-    }
-
-    .content {
-      max-width: 900px;
-      margin: 0 auto;
-      padding: 40px 24px 64px;
-    }
-
-    /* ── LOADING / EMPTY ── */
-    .state-msg {
-      text-align: center;
-      padding: 64px 0;
-      color: var(--ink3);
-    }
-    .state-msg .big { font-family: 'Cormorant Garamond', serif; font-size: 22px; color: var(--ink2); margin-bottom: 8px; }
-    .state-msg .small { font-size: 11px; letter-spacing: 0.08em; }
-
-    .spinner {
-      width: 28px; height: 28px;
-      border: 2px solid var(--line);
-      border-top-color: var(--gold);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      margin: 0 auto 16px;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    /* ── TABLE ── */
-    .day-group { margin-bottom: 32px; }
-
-    .day-heading {
-      display: flex;
-      align-items: baseline;
-      gap: 12px;
-      margin-bottom: 10px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .day-name {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 18px;
-      font-weight: 500;
-      color: var(--ink);
-    }
-
-    .day-date {
-      font-family: 'DM Mono', monospace;
-      font-size: 11px;
-      color: var(--ink3);
-      letter-spacing: 0.06em;
-    }
-
-    .day-table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-
-    .day-table thead tr {
-      background: var(--cream2);
-    }
-
-    .day-table th {
-      font-size: 9px;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--ink3);
-      font-weight: 400;
-      padding: 8px 14px;
-      text-align: left;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .day-table td {
-      padding: 12px 14px;
-      font-size: 12px;
-      vertical-align: middle;
-      border-bottom: 1px solid rgba(26,26,46,0.06);
-      color: var(--ink2);
-    }
-
-    .day-table tr:last-child td { border-bottom: none; }
-
-    .day-table tbody tr {
-      background: #fff;
-      transition: background 0.12s;
-    }
-    .day-table tbody tr:hover { background: var(--cream); }
-
-    .time-cell {
-      font-family: 'DM Mono', monospace;
-      font-size: 11px;
-      color: var(--ink);
-      white-space: nowrap;
-      letter-spacing: 0.04em;
-    }
-
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 10px 3px 8px;
-      font-size: 10px;
-      letter-spacing: 0.08em;
-      font-weight: 400;
-      border-radius: 2px;
-    }
-    .badge::before {
-      content: '';
-      display: inline-block;
-      width: 5px; height: 5px;
-      border-radius: 50%;
-      flex-shrink: 0;
-    }
-
-    .badge-mandant    { background: rgba(26,74,122,0.08);  color: var(--mandant);   }
-    .badge-mandant::before { background: var(--mandant); }
-    .badge-privat     { background: rgba(122,58,92,0.08);  color: var(--privat);    }
-    .badge-privat::before  { background: var(--privat); }
-    .badge-staff      { background: rgba(58,92,42,0.08);   color: var(--staff);     }
-    .badge-staff::before   { background: var(--staff); }
-    .badge-mandant-m  { background: rgba(106,58,26,0.08);  color: var(--mandant-m); }
-    .badge-mandant-m::before { background: var(--mandant-m); }
-
-    .badge-gcal       { background: rgba(249,115,22,0.08); color: #c2511a; }
-    .badge-gcal::before { background: #f97316; }
-
-    .dur-cell {
-      font-family: 'DM Mono', monospace;
-      font-size: 11px;
-      color: var(--ink3);
-    }
-
-    .loc-cell {
-      font-size: 11px;
-      color: var(--ink3);
-      font-style: italic;
-    }
-    .loc-cell.has-loc { font-style: normal; color: var(--ink2); }
-
-    /* ── FOOTER ── */
-    .footer-note {
-      text-align: center;
-      margin-top: 48px;
-      padding-top: 24px;
-      border-top: 1px solid var(--line);
-      font-size: 10px;
-      color: var(--ink3);
-      letter-spacing: 0.08em;
-    }
-
-    .no-appts {
-      text-align: center;
-      padding: 40px 0;
-      color: var(--ink3);
-      font-size: 11px;
-      letter-spacing: 0.08em;
-      font-style: italic;
-    }
-
-    /* ── LEGEND ── */
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 32px;
-      padding: 16px 20px;
-      background: #fff;
-      border: 1px solid var(--line);
-      border-left: 3px solid var(--gold);
-    }
-    .legend-item {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 10px;
-      color: var(--ink2);
-      letter-spacing: 0.06em;
-    }
-    .legend-dot {
-      width: 8px; height: 8px;
-      border-radius: 50%;
-      flex-shrink: 0;
-    }
-
-    @media (max-width: 600px) {
-      .top-bar, .week-nav { padding: 0 16px; }
-      .content { padding: 24px 12px 48px; }
-      .day-table th, .day-table td { padding: 8px 10px; }
-      .top-bar-meta { display: none; }
-    }
+    :root { --navy:#0d1a30; --mid:#14243f; --gold:#d6b566; --text:#f4f0e7; --text2:#bcc4d2; --line:rgba(226,214,184,.16); --frei:#58c08a; }
+    * { box-sizing:border-box; margin:0; }
+    body { background:var(--navy); color:var(--text); font:16px/1.5 'DM Sans',sans-serif; min-height:100vh; -webkit-font-smoothing:antialiased; }
+    [hidden] { display:none !important; }
+    h1, h2, .jetzt-titel { font-family:'Playfair Display',serif; font-weight:600; line-height:1.2; font-variant-numeric:lining-nums; }
+    button, input { font:inherit; color:inherit; }
+    :focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+    .btn { background:var(--gold); color:#141b2a; border:0; border-radius:10px; padding:13px 20px; font-weight:600; cursor:pointer; }
+    .btn:disabled { opacity:.5; }
+    #login { max-width:380px; margin:0 auto; padding:18vh 20px 40px; }
+    #login h1 { font-size:32px; margin-bottom:8px; }
+    #login p { color:var(--text2); margin-bottom:24px; }
+    #login label { display:block; font-size:14px; color:var(--text2); margin-bottom:6px; }
+    #login input { width:100%; background:var(--mid); border:1px solid var(--line); border-radius:10px; padding:13px 14px; margin-bottom:12px; }
+    #login .btn { width:100%; }
+    .fehler { color:#f08a7d; font-size:14px; margin-top:12px; }
+    main { max-width:720px; margin:0 auto; padding:28px 20px 60px; }
+    .jetzt { background:var(--mid); border-radius:18px; padding:26px 26px 24px; margin-bottom:34px; }
+    .jetzt-titel { font-size:32px; display:flex; align-items:center; gap:14px; }
+    .punkt { width:14px; height:14px; border-radius:50%; background:var(--frei); flex:none; }
+    .jetzt.belegt .punkt { background:var(--gold); }
+    .jetzt p { color:var(--text2); margin-top:8px; }
+    .jetzt .wo { color:var(--text); font-weight:500; }
+    nav { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
+    nav h2 { font-size:20px; text-align:center; }
+    nav button { background:none; border:1px solid var(--line); border-radius:10px; min-width:46px; height:46px; cursor:pointer; font-size:18px; }
+    .tag { padding:20px 0 6px; }
+    .tag h3 { font-size:15px; font-weight:600; color:var(--gold); margin-bottom:4px; }
+    .termin { display:grid; grid-template-columns:128px 1fr; gap:14px; padding:12px 0; border-top:1px solid var(--line); }
+    .termin time { font-variant-numeric:tabular-nums; font-weight:500; }
+    .termin .ort { overflow-wrap:anywhere; }
+    .termin small { display:block; color:var(--text2); font-size:14px; }
+    .termin.laeuft time { color:var(--gold); }
+    .leer, footer { color:var(--text2); padding:26px 0; }
+    footer { font-size:14px; }
+    @media (max-width:460px) { .jetzt { padding:20px; } .jetzt-titel { font-size:26px; } .termin { grid-template-columns:104px 1fr; } }
   </style>
 </head>
 <body>
+<form id="login" hidden>
+  <h1>Wochenplan</h1>
+  <p>Hier siehst du, wo Nawin gerade ist und wann er im Termin steckt.</p>
+  <label for="pw">Passwort</label>
+  <input id="pw" type="password" autocomplete="current-password" required />
+  <button class="btn" id="los">Anzeigen</button>
+  <div class="fehler" id="fehler" role="alert" hidden></div>
+</form>
 
-<!-- ══ LOGIN ══ -->
-<div id="loginScreen">
-  <div class="login-card">
-    <div class="login-eyebrow">Nawin Asuramuni · Beratung</div>
-    <div class="login-title">Wochenübersicht</div>
-    <p class="login-sub">Diese Seite ist passwortgeschützt.<br>Bitte gib das Zugriffspasswort ein.</p>
-    <label class="login-label" for="pwInput">Passwort</label>
-    <input class="login-input" type="password" id="pwInput" placeholder="••••••••" autocomplete="current-password" />
-    <button class="login-btn" id="loginBtn">Zugang bestätigen</button>
-    <div class="login-error" id="loginError">Falsches Passwort. Bitte erneut versuchen.</div>
-  </div>
-</div>
+<main id="plan" hidden>
+  <section class="jetzt" id="jetzt" aria-live="polite">
+    <div class="jetzt-titel"><span class="punkt"></span><span id="status"></span></div>
+    <p id="statusText"></p>
+  </section>
+  <nav>
+    <button id="zurueck" aria-label="Vorige Woche">←</button>
+    <h2 id="woche"></h2>
+    <button id="weiter" aria-label="Nächste Woche">→</button>
+  </nav>
+  <div id="tage"></div>
+  <footer id="stand"></footer>
+</main>
 
-<!-- ══ MAIN ══ -->
-<div id="mainScreen">
-  <div class="top-bar">
-    <div class="top-bar-brand">Nawin Asuramuni &middot; Beratung</div>
-    <div class="top-bar-meta">Anonymisierte Wochenübersicht</div>
-  </div>
-
-  <div class="week-nav">
-    <button class="week-nav-btn" id="prevWeekBtn">← Vorwoche</button>
-    <div style="text-align:center;">
-      <div class="week-label" id="weekRangeLabel">–</div>
-      <div class="week-sub" id="weekSubLabel"></div>
-    </div>
-    <button class="week-nav-btn" id="nextWeekBtn">Nächste Woche →</button>
-  </div>
-
-  <div class="content">
-    <div id="loadingState" class="state-msg">
-      <div class="spinner"></div>
-      <div class="big">Lade Termine…</div>
-      <div class="small">Einen Moment bitte</div>
-    </div>
-
-    <div id="debugInfo" style="display:none;background:#fff3cd;border:1px solid #ffc107;padding:16px;margin-bottom:20px;font-size:12px;font-family:monospace;border-radius:4px;"></div>
-
-    <div id="weekContent" style="display:none;"></div>
-  </div>
-</div>
-
-<!-- ══ FIREBASE + LOGIC ══ -->
 <script type="module">
-  import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.3.1/firebase-app.js';
-  import { getFirestore, collection, query, orderBy, getDocs, doc, getDoc }
-    from 'https://www.gstatic.com/firebasejs/11.3.1/firebase-firestore.js';
+import { api } from './api.js';
+const $ = id => document.getElementById(id);
+const ARTEN = { mandant: 'Mandantentermin', privat: 'Privater Termin', mitarbeiter: 'Mitarbeitertermin', mandantMitarbeiter: 'Mandant eines Mitarbeiters' };
+let termine = [], versatz = 0, stand = null;
 
-  const firebaseConfig = {
-    apiKey:            'AIzaSyBxiDftvsNOfElvrt8hhLaUA0HDoSyuK-g',
-    authDomain:        'tracking-74513.firebaseapp.com',
-    projectId:         'tracking-74513',
-    storageBucket:     'tracking-74513.firebasestorage.app',
-    messagingSenderId: '621239887005',
-    appId:             '1:621239887005:web:5b962abff5c9109a546074',
-  };
+const uhr = d => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const gleicherTag = (a, b) => a.toDateString() === b.toDateString();
+const wann = d => { const h = new Date(), m = new Date(h); m.setDate(h.getDate() + 1);
+  return gleicherTag(d, h) ? `heute um ${uhr(d)} Uhr` : gleicherTag(d, m) ? `morgen um ${uhr(d)} Uhr` : `${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })} um ${uhr(d)} Uhr`; };
+const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 
-  const fbApp = initializeApp(firebaseConfig);
-  const db    = getFirestore(fbApp);
+async function laden() {
+  const r = await api('/wochenplan');
+  termine = r.termine.map(t => { const von = new Date(t.datetime); return { ...t, von, bis: new Date(+von + t.dauer * 60000) }; }).sort((a, b) => a.von - b.von);
+  stand = new Date(); zeigen();
+}
 
-  // ── State ──
-  let weekOffset    = 0;
-  let allSlots      = [];   // Firestore callSlots
-  let gcalEvents    = [];   // Google Calendar Events
-  let publicCfg     = {};   // publicSettings aus Firestore
+function zeigen() {
+  const jetzt = new Date();
+  // Offene Anfragen und ganztägige Einträge zählen nicht als „im Termin“
+  const fest = termine.filter(t => !t.offen && t.dauer < 1440);
+  const laufend = fest.filter(t => t.von <= jetzt && t.bis > jetzt), next = fest.find(t => t.von > jetzt);
+  $('jetzt').classList.toggle('belegt', laufend.length > 0);
+  $('statusText').replaceChildren();
+  if (laufend.length) {
+    let ende = Math.max(...laufend.map(t => +t.bis)), dazu;
+    while ((dazu = fest.find(t => +t.von <= ende && +t.bis > ende))) ende = +dazu.bis; // direkt anschließende Termine mitzählen
+    $('status').textContent = `Im Termin bis ${uhr(new Date(ende))} Uhr`;
+    const ort = laufend.find(t => t.ort)?.ort;
+    if (ort) $('statusText').append(el('span', 'wo', ort));
+  } else {
+    $('status').textContent = 'Gerade frei';
+    $('statusText').textContent = next ? `Nächster Termin ${wann(next.von)}${next.ort ? ', ' + next.ort : ''}` : 'Es steht kein weiterer Termin an.';
+  }
 
-  // ── DOM ──
-  const loginScreen    = document.getElementById('loginScreen');
-  const mainScreen     = document.getElementById('mainScreen');
-  const pwInput        = document.getElementById('pwInput');
-  const loginBtn       = document.getElementById('loginBtn');
-  const loginError     = document.getElementById('loginError');
-  const weekRangeLabel = document.getElementById('weekRangeLabel');
-  const weekSubLabel   = document.getElementById('weekSubLabel');
-  const loadingState   = document.getElementById('loadingState');
-  const weekContent    = document.getElementById('weekContent');
-
-  // ── Login ──
-  async function tryLogin() {
-    const pw = pwInput.value.trim();
-    if (!pw) return;
-    loginBtn.textContent = 'Prüfe…';
-    loginBtn.disabled = true;
-    loginError.style.display = 'none';
-
-    try {
-      const snap = await getDoc(doc(db, 'publicSettings', 'main'));
-      const data = snap.exists() ? snap.data() : {};
-      const correctPw = data.publicWeekPassword || '';
-
-      if (!correctPw) {
-        loginError.textContent = 'Kein Zugriffspasswort hinterlegt. Bitte zuerst im Tracker konfigurieren.';
-        loginError.style.display = 'block';
-      } else if (pw === correctPw) {
-        sessionStorage.setItem('wpAuth', 'true');
-        showMain();
-      } else {
-        loginError.style.display = 'block';
-      }
-    } catch (e) {
-      loginError.textContent = 'Verbindungsfehler. Bitte erneut versuchen.';
-      loginError.style.display = 'block';
+  const mo = new Date(jetzt); mo.setHours(0, 0, 0, 0); mo.setDate(mo.getDate() - (mo.getDay() + 6) % 7 + versatz * 7);
+  const so = new Date(mo); so.setDate(mo.getDate() + 6);
+  $('woche').textContent = versatz === 0 ? 'Diese Woche' : versatz === 1 ? 'Nächste Woche' : `${mo.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })} bis ${so.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}`;
+  $('zurueck').disabled = versatz === 0; $('zurueck').style.opacity = versatz === 0 ? .35 : 1;
+  const tage = $('tage'); tage.replaceChildren();
+  for (let i = 0; i < 7; i++) {
+    const tag = new Date(mo); tag.setDate(mo.getDate() + i);
+    const liste = termine.filter(t => gleicherTag(t.von, tag) && t.bis > jetzt);
+    if (!liste.length) continue;
+    const box = el('section', 'tag'); box.append(el('h3', '', (gleicherTag(tag, jetzt) ? 'Heute, ' : '') + tag.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })));
+    for (const t of liste) {
+      const z = el('div', 'termin' + (t.von <= jetzt && !t.offen ? ' laeuft' : ''));
+      const rechts = el('div'); rechts.append(el('div', 'ort', t.ort || ARTEN[t.art] || 'Termin'));
+      const klein = [t.ort ? ARTEN[t.art] : '', t.offen ? 'noch nicht bestätigt' : ''].filter(Boolean).join(', '); if (klein) rechts.append(el('small', '', klein));
+      z.append(el('time', '', t.dauer >= 1440 ? 'Ganztägig' : `${uhr(t.von)} – ${uhr(t.bis)}`), rechts); box.append(z);
     }
-
-    loginBtn.textContent = 'Zugang bestätigen';
-    loginBtn.disabled = false;
+    tage.append(box);
   }
+  if (!tage.children.length) tage.append(el('p', 'leer', 'In dieser Woche stehen keine Termine mehr an.'));
+  $('stand').textContent = `Stand ${uhr(stand)} Uhr. Die Seite aktualisiert sich von selbst.`;
+}
 
-  loginBtn.addEventListener('click', tryLogin);
-  pwInput.addEventListener('keydown', e => { if (e.key === 'Enter') tryLogin(); });
-  if (sessionStorage.getItem('wpAuth') === 'true') showMain();
-
-  // ── Datum-Helper: ISO ohne Zeitzone als Lokalzeit parsen ──
-  function toJSDate(val) {
-    if (!val) return null;
-    if (typeof val === 'object' && typeof val.toDate === 'function') return val.toDate();
-    if (typeof val === 'object' && typeof val.seconds === 'number') return new Date(val.seconds * 1000);
-    if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(val)) {
-      const [dp, tp] = val.split('T');
-      const [y, mo, d] = dp.split('-').map(Number);
-      const [h, m] = tp.split(':').map(Number);
-      return new Date(y, mo - 1, d, h, m || 0, 0);
-    }
-    const d = new Date(val);
-    return isNaN(d.getTime()) ? null : d;
-  }
-
-  // ── Firestore Slots laden ──
-  async function loadFirestoreSlots() {
-    try {
-      const snap = await getDocs(query(collection(db, 'callSlots'), orderBy('datetime', 'asc')));
-      allSlots = snap.docs.map(d => {
-        const data = d.data();
-        return { id: d.id, ...data, _date: toJSDate(data.datetime), _src: 'firestore' };
-      });
-    } catch {
-      try {
-        const snap = await getDocs(collection(db, 'callSlots'));
-        allSlots = snap.docs.map(d => {
-          const data = d.data();
-          return { id: d.id, ...data, _date: toJSDate(data.datetime), _src: 'firestore' };
-        }).sort((a, b) => (a._date || 0) - (b._date || 0));
-      } catch { allSlots = []; }
-    }
-  }
-
-  // ── Google Calendar Events laden ──
-  async function loadGoogleCalendar() {
-    gcalEvents = [];
-    const calendars = [
-      { id: publicCfg.gcalId,  key: publicCfg.gcalKey,  label: 'Kalender 1' },
-      { id: publicCfg.gcalId2, key: publicCfg.gcalKey2, label: 'Kalender 2' },
-    ].filter(c => c.id && c.key);
-
-    if (calendars.length === 0) return;
-
-    const now     = new Date();
-    const timeMin = encodeURIComponent(new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString());
-    const timeMax = encodeURIComponent(new Date(now.getFullYear(), now.getMonth() + 4, 0).toISOString());
-
-    for (const cal of calendars) {
-      try {
-        const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal.id)}/events`
-          + `?key=${cal.key}&timeMin=${timeMin}&timeMax=${timeMax}&singleEvents=true&orderBy=startTime&maxResults=200`;
-        const res  = await fetch(url);
-        if (!res.ok) continue;
-        const data = await res.json();
-        (data.items || []).forEach(e => {
-          const dtRaw = e.start?.dateTime || e.start?.date || '';
-          const dtEnd = e.end?.dateTime   || e.end?.date   || '';
-          const _date = toJSDate(dtRaw);
-          if (!_date) return;
-          // Dauer berechnen
-          const _end   = toJSDate(dtEnd);
-          const durMin = _end ? Math.round((_end - _date) / 60000) : 60;
-          gcalEvents.push({
-            id: e.id, _src: 'gcal', _date,
-            apptDuration: durMin,
-            calendarLabel: cal.label,
-            title: e.summary || '(kein Titel)',
-            ort: e.location || '',
-          });
-        });
-      } catch { /* ignorieren */ }
-    }
-  }
-
-  // ── Kategorisierung ──
-  // Nur die vier definierten Kategorien werden angezeigt.
-  // Wenn ein Slot keiner Kategorie eindeutig zugeordnet werden kann, bleibt die Terminart leer.
-  function categorize(slot) {
-    if (slot._src === 'gcal')            return { label: '', cls: '' };
-    if (slot.privateBooking === true)    return { label: 'Privattermin',                         cls: 'badge-privat' };
-    if (slot.isStaff === true)           return { label: 'Mitarbeitertermin',                    cls: 'badge-staff' };
-    if (slot.isMandantOfStaff === true)  return { label: 'Mandant eines Mitarbeiters',           cls: 'badge-mandant-m' };
-    // Prüfen ob ein Kontakt mit Kategorie "mandant" verknüpft ist
-    if (slot.contactCategory === 'mandant' || slot.apptCategory === 'mandant')
-      return { label: 'Mandantentermin', cls: 'badge-mandant' };
-    // Wenn keine eindeutige Kategorie erkennbar → leer lassen
-    return { label: '', cls: '' };
-  }
-
-  function formatDuration(minutes) {
-    if (!minutes) return '–';
-    const m = parseInt(minutes);
-    const h = Math.floor(m / 60);
-    const r = m % 60;
-    if (h > 0 && r > 0) return `${h} Std ${r} Min`;
-    if (h > 0)           return `${h} Stunde${h > 1 ? 'n' : ''}`;
-    return `${m} Min`;
-  }
-
-  function getWeekDays(offset) {
-    const today = new Date(); today.setHours(0,0,0,0);
-    const dow   = today.getDay() === 0 ? 6 : today.getDay() - 1;
-    const mon   = new Date(today); mon.setDate(today.getDate() - dow + offset * 7);
-    return Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; });
-  }
-
-  const dayNames = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
-
-  function renderWeek() {
-    const days      = getWeekDays(weekOffset);
-    const rangeStr  = `${days[0].toLocaleDateString('de-DE',{day:'2-digit',month:'long'})} – ${days[6].toLocaleDateString('de-DE',{day:'2-digit',month:'long',year:'numeric'})}`;
-    const subStr    = weekOffset===0?'Diese Woche':weekOffset===1?'Nächste Woche':weekOffset===-1?'Letzte Woche':weekOffset>0?`+${weekOffset} Wochen`:`${Math.abs(weekOffset)} Wochen zurück`;
-    weekRangeLabel.textContent = rangeStr;
-    weekSubLabel.textContent   = subStr;
-
-    // Alle Termine (Firestore + GCal) zusammenführen, GCal-Duplikate entfernen
-    const gcalIds = new Set(allSlots.flatMap(s => s.gcalEventIds ? Object.values(s.gcalEventIds) : []));
-    const combined = [
-      ...allSlots,
-      ...gcalEvents.filter(e => !gcalIds.has(e.id)),
-    ];
-
-    const weekStart = new Date(days[0]); weekStart.setHours(0,0,0,0);
-    const weekEnd   = new Date(days[6]); weekEnd.setHours(23,59,59,999);
-
-    // Vergangene Termine nicht anzeigen – nur Termine ab jetzt (aktuelle Minute)
-    const nowTs = new Date();
-
-    const grouped = days.map(d => {
-      const dStart = new Date(d); dStart.setHours(0,0,0,0);
-      const dEnd   = new Date(d); dEnd.setHours(23,59,59,999);
-      const slots  = combined
-        .filter(sl => sl._date && sl._date >= dStart && sl._date <= dEnd && sl._date >= nowTs)
-        .sort((a,b) => a._date - b._date);
-      return { day: d, slots };
-    }).filter(g => g.slots.length > 0);
-
-    const hasGcal = combined.some(s => s._src === 'gcal');
-
-    if (grouped.length === 0) {
-      weekContent.innerHTML = `
-        <div class="no-appts">Keine Termine in diesem Zeitraum.</div>
-        <div class="footer-note">Wochenübersicht · Nawin Asuramuni Beratung · Alle Personenangaben anonymisiert</div>`;
-      return;
-    }
-
-    const legendHTML = `
-      <div class="legend">
-        <div class="legend-item"><div class="legend-dot" style="background:var(--mandant)"></div>Mandantentermin</div>
-        <div class="legend-item"><div class="legend-dot" style="background:var(--privat)"></div>Privattermin</div>
-        <div class="legend-item"><div class="legend-dot" style="background:var(--staff)"></div>Mitarbeitertermin</div>
-        <div class="legend-item"><div class="legend-dot" style="background:var(--mandant-m)"></div>Mandant eines Mitarbeiters</div>
-      </div>`;
-
-    const groupsHTML = grouped.map(({ day, slots }) => {
-      const dayIdx  = (day.getDay() + 6) % 7;
-      const dayName = dayNames[dayIdx];
-      const dateStr = day.toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit', year:'numeric' });
-
-      const rows = slots.map(sl => {
-        const start    = sl._date;
-        const dur      = sl.apptDuration || 60;
-        const end      = new Date(start.getTime() + dur * 60000);
-        const startFmt = start.toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' });
-        const endFmt   = end.toLocaleTimeString('de-DE',   { hour:'2-digit', minute:'2-digit' });
-        const cat      = categorize(sl);
-        const durStr   = formatDuration(dur);
-        const loc      = sl.ort || sl.location || sl.adresse || '';
-
-        return `
-          <tr>
-            <td class="time-cell">${startFmt} – ${endFmt} Uhr</td>
-            <td>${cat.label ? `<span class="badge ${cat.cls}">${cat.label}</span>` : '–'}</td>
-            <td class="dur-cell">${durStr}</td>
-            <td class="loc-cell ${loc ? 'has-loc' : ''}">${loc || '–'}</td>
-          </tr>`;
-      }).join('');
-
-      return `
-        <div class="day-group">
-          <div class="day-heading">
-            <span class="day-name">${dayName}</span>
-            <span class="day-date">${dateStr}</span>
-          </div>
-          <table class="day-table">
-            <thead><tr><th>Uhrzeit</th><th>Terminart</th><th>Dauer</th><th>Ort</th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>`;
-    }).join('');
-
-    const total = grouped.reduce((s, g) => s + g.slots.length, 0);
-    const footerNote = `
-      <div class="footer-note">
-        ${total} Termin${total !== 1 ? 'e' : ''} im Zeitraum · Alle Personenangaben anonymisiert · Stand: ${new Date().toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})} Uhr
-      </div>`;
-
-    weekContent.innerHTML = legendHTML + groupsHTML + footerNote;
-  }
-
-  document.getElementById('prevWeekBtn').addEventListener('click', () => { weekOffset--; renderWeek(); });
-  document.getElementById('nextWeekBtn').addEventListener('click', () => { weekOffset++; renderWeek(); });
-
-  async function showMain() {
-    loginScreen.style.display = 'none';
-    mainScreen.style.display  = 'block';
-    loadingState.style.display = 'block';
-    weekContent.style.display  = 'none';
-    document.getElementById('debugInfo').style.display = 'none';
-
-    // 1) publicSettings laden (enthält GCal-Keys + Passwort)
-    try {
-      const snap = await getDoc(doc(db, 'publicSettings', 'main'));
-      publicCfg  = snap.exists() ? snap.data() : {};
-    } catch { publicCfg = {}; }
-
-    // 2) Firestore Slots + Google Calendar parallel laden
-    await Promise.all([
-      loadFirestoreSlots(),
-      loadGoogleCalendar(),
-    ]);
-
-    loadingState.style.display = 'none';
-    weekContent.style.display  = 'block';
-    renderWeek();
-  }
+async function start() { try { await laden(); $('login').hidden = true; $('plan').hidden = false; } catch (e) { $('plan').hidden = true; $('login').hidden = false; if (e.status !== 401) { $('fehler').textContent = e.message; $('fehler').hidden = false; } } }
+$('login').addEventListener('submit', async ev => {
+  ev.preventDefault(); $('los').disabled = true; $('fehler').hidden = true;
+  try { await api('/wochenplan/login', { passwort: $('pw').value.trim() }); await start(); }
+  catch (e) { $('fehler').textContent = e.message; $('fehler').hidden = false; }
+  $('los').disabled = false;
+});
+$('zurueck').onclick = () => { if (versatz > 0) { versatz--; zeigen(); } };
+$('weiter').onclick = () => { if (versatz < 15) { versatz++; zeigen(); } };
+setInterval(() => { if (!$('plan').hidden) laden().catch(() => stand && zeigen()); }, 120000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('plan').hidden) laden().catch(() => {}); });
+start();
 </script>
 </body>
 </html>

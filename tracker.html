@@ -1,18 +1,18 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
+<meta name="robots" content="noindex">
   <meta charset="UTF-8" />
+  <link rel="stylesheet" href="schriften/schriften.css" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tracker</title>
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#0b1424" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.7.0/dist/tabler-icons.min.css" />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="schriften/icons.css" />
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.4/dist/tesseract.min.js"></script>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=6" />
 
 <style id="custom-scrollbar">
 /* Globale Scrollbar im Navy/Gold-Look (überschreibt die Standard-Browserleiste) */
@@ -94,11 +94,11 @@
     <li><a href="#" class="nav-item active" data-page="dashboard"><i class="ti ti-layout-dashboard"></i><span>Dashboard</span></a></li>
     <li><a href="#" class="nav-item" data-page="contacts"><i class="ti ti-users"></i><span>Kontakte</span></a></li>
     <li><a href="#" class="nav-item" data-page="calendar"><i class="ti ti-calendar-week"></i><span>Wochenplan</span></a></li>
-    <li><a href="#" class="nav-item" data-page="export"><i class="ti ti-file-export"></i><span>Export / Monday</span></a></li>
     <li><a href="#" class="nav-item" data-page="kleinanzeigen"><i class="ti ti-speakerphone"></i><span>Kleinanzeigen</span></a></li>
-    <li><a href="#" class="nav-item nav-external"><i class="ti ti-notes"></i><span>Notizen</span></a></li>
+    <li><a href="#" class="nav-item" data-page="notes"><i class="ti ti-notes"></i><span>Notizen</span></a></li>
     <li><a href="#" class="nav-item" data-page="socialmedia"><i class="ti ti-brand-instagram"></i><span>Social Media</span></a></li>
-    <li><a href="#" class="nav-item" id="navZiele"><i class="ti ti-compass"></i><span>Ziele</span></a></li>
+    <li><a href="#" class="nav-item" data-page="ziele"><i class="ti ti-compass"></i><span>Ziele</span></a></li>
+    <li><a href="#" class="nav-item" data-page="owntermin"><i class="ti ti-calendar-plus"></i><span>Eigener Termin</span></a></li>
     <li><a href="#" class="nav-item" data-page="settings"><i class="ti ti-settings"></i><span>Einstellungen</span></a></li>
   </ul>
 </nav>
@@ -111,9 +111,6 @@
   <header class="topbar">
     <button class="menu-btn" id="menuBtn"><i class="ti ti-menu-2"></i></button>
     <h1 class="page-title" id="pageTitle">Dashboard</h1>
-    <button class="btn-ghost" id="ownBookingBtn" onclick="window.open('eigener-termin.html','_blank')" title="Eigenen Termin im Wochenplan eintragen" style="margin-right:8px;">
-      <i class="ti ti-lock"></i> <span>Eigener Termin</span>
-    </button>
     <button class="btn-primary" id="topAddBtn"><i class="ti ti-plus"></i> Neu</button>
   </header>
 
@@ -745,8 +742,21 @@
 .cs-appt-pill.selected { border-color:currentColor;background:rgba(139,92,246,0.1); }
 </style>
 
-<script type="module" src="kleinanzeigen.js"></script>
-<script type="module" src="app.js?v=4"></script>
+
+<script>
+// Daten erst laden, wenn die Anmeldung steht – vorher lehnt die Datenbank ab.
+(function() {
+  const warten = [];
+  window.nachAnmeldung = f => window.__angemeldet ? f() : warten.push(f);
+  window.__anmeldungFertig = () => { window.__angemeldet = true; while (warten.length) try { warten.shift()(); } catch (e) { console.warn(e); } };
+  // Eine Kleinanzeigen-Unterhaltung eindeutig erkennen (zwei Personen können gleich heißen)
+  window.kaChatSchluessel = c => {
+    try { const id = new URL(c.url).searchParams.get('conversationId'); if (id) return 'cid:' + id.toLowerCase(); } catch {}
+    return (c.contactName||'').trim().toLowerCase() + '||' + (c.url||'').split(/[?#]/)[0].replace(/\/$/,'').toLowerCase();
+  };
+})();
+</script>
+<script type="module" src="app.js?v=9"></script>
 
 <!-- Auth-Loading: festes Overlay außerhalb von #content, damit JS-Fehler es nicht verstecken -->
 <div id="auth-loading" style="
@@ -1559,13 +1569,6 @@
 <div id="notes-panel-embed" style="display:none;position:fixed;inset:0;z-index:999;background:#0f172a;overflow-y:auto;">
 <!-- ── TOPBAR ── -->
 <header class="topbar" style="position:sticky;top:0;z-index:10;background:var(--bg,#0f172a);">
-  <!-- Hamburger: sendet Nachricht an tracker.html (parent frame) -->
-  <button class="menu-btn" id="n_hamburgerBtn" onclick="window._forceSidebar && window._forceSidebar()" style="background:none;border:none;cursor:pointer;color:var(--text,#e2e8f0);font-size:20px;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;flex-shrink:0;">
-    <i class="ti ti-menu-2"></i>
-  </button>
-
-  <h1 class="page-title" style="flex:1;font-size:18px;font-weight:600;">📝 Notizen</h1>
-
   <!-- Suchleiste -->
   <div class="search-wrap">
     <div class="search-box">
@@ -1799,7 +1802,7 @@ const LABEL_CATEGORIES = [
 
 // ── HELPERS ──
 function esc(t) {
-  return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 function hl(text, q) {
   if (!q || !text) return esc(text || '');
@@ -2167,7 +2170,7 @@ function bindCardActions() {
         toast('Notiz gelöscht.');
       } else if (action === 'goto') {
         sessionStorage.setItem('openContact', id);
-        window.closeNotesOverlay?.(); setTimeout(() => window.navigate?.('contacts'), 50);
+        window.navigate?.('contacts');
       } else if (action === 'delete-contact-note') {
         const n = buildContactNotes().find(x => x.id === id);
         if (!n) return;
@@ -4268,36 +4271,15 @@ onSnapshot(
   document.getElementById('pk_btnPen').classList.remove('pk-btn-ghost');
 
   // ---------- Panel öffnen / schließen ----------
-  window.openProtokollPanel = function(){
-    const p = document.getElementById('protokoll-panel-embed');
-    p.style.display = 'flex';
-    p.classList.remove('panel-closing');
-    p.classList.remove('panel-visible');
-    void p.offsetWidth;
-    p.classList.add('panel-visible');
-    document.body.style.overflow = 'hidden';
-    const inner = p.querySelector('.panel-inner-content');
-    if(inner){ inner.style.animation = 'none'; void inner.offsetWidth; inner.style.animation = ''; }
+  window._startProtokoll = function(){
     resizeCanvas(hasInitialized);
     hasInitialized = true;
-    setStatus('Bereit');
+    if (!document.querySelector('.pk-recording')) setStatus('Bereit');
     const personSel = document.getElementById('pk_personSelect');
-    if (personSel && window.personSelectOptionsHtml) personSel.innerHTML = window.personSelectOptionsHtml('');
+    if (personSel && !personSel.value && window.personSelectOptionsHtml) personSel.innerHTML = window.personSelectOptionsHtml('');
   };
-
-  window.closeProtokollPanel = function(){
-    const p = document.getElementById('protokoll-panel-embed');
-    p.classList.remove('panel-visible');
-    p.classList.add('panel-closing');
-    setTimeout(function(){ p.style.display = 'none'; p.classList.remove('panel-closing'); }, 220);
-  };
-
-  document.getElementById('pk_backBtn').addEventListener('click', function(){
-    window.closeProtokollPanel();
-  });
-  document.getElementById('n_sidebarProtokoll')?.addEventListener('click', function(){
-    window.openProtokollPanel();
-  });
+  document.getElementById('pk_backBtn').addEventListener('click', () => window.navigate('notes'));
+  document.getElementById('n_sidebarProtokoll')?.addEventListener('click', () => window.navigate('protokoll'));
 })();
 </script>
 <!-- ===== END PROTOKOLLIERUNG SCRIPT ===== -->
@@ -4333,11 +4315,6 @@ window.pkUploadRecording = async function(blob, when) {
 
 <!-- ===== SOCIAL MEDIA PANEL (eingebettet) ===== -->
 <div id="socialmedia-panel-embed" style="display:none;position:fixed;inset:0;z-index:999;overflow-y:auto;background:#0f172a;">
-  <header class="topbar" style="position:sticky;top:0;z-index:10;">
-    <button class="menu-btn" id="smPanelMenuBtn" onclick="window.openSidebarFromSM && window.openSidebarFromSM()"><i class="ti ti-menu-2"></i></button>
-    <h1 class="page-title">Social Media</h1>
-    <div></div>
-  </header>
   <div class="panel-inner-content">
   <style id="sm-styles">
         #socialmedia-panel-embed {
@@ -6054,45 +6031,6 @@ window.onload = () => {
 };
 
 
-// Panel-Steuerung
-window.openSocialMediaPanel = function() {
-  const zp = document.getElementById('ziele-panel-embed');
-  if (zp && zp.style.display !== 'none') { zp.classList.remove('panel-visible'); zp.style.display = 'none'; }
-  const p = document.getElementById('socialmedia-panel-embed');
-  p.style.display = 'block';
-  p.classList.remove('panel-closing');
-  p.classList.remove('panel-visible');
-  void p.offsetWidth;
-  p.classList.add('panel-visible');
-  // Trigger animation on inner content
-  const inner = p.querySelector('.panel-inner-content');
-  if (inner) {
-    inner.style.animation = 'none';
-    void inner.offsetWidth;
-    inner.style.animation = '';
-  }
-  document.body.style.overflow = 'hidden';
-};
-window.openSidebarFromSM = function() {
-  _forceSidebar();
-};
-window.closeSocialMediaPanel = function() {
-  const p = document.getElementById('socialmedia-panel-embed');
-  p.classList.remove('panel-visible');
-  p.classList.add('panel-closing');
-  document.body.style.overflow = '';
-  // Nav zurücksetzen auf Dashboard
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-  document.querySelector('.nav-item[data-page="dashboard"]')?.classList.add('active');
-  if (window.pages && window.pages.dashboard) {
-    window.pages.dashboard.render();
-    document.getElementById('pageTitle').textContent = 'Dashboard';
-  }
-  setTimeout(() => {
-    p.style.display = 'none';
-    p.classList.remove('panel-closing');
-  }, 220);
-};
 })();
 </script>
 </div><!-- /panel-inner-content -->
@@ -6100,11 +6038,6 @@ window.closeSocialMediaPanel = function() {
 
 <!-- ===== ZIELE / ZIEL-KOMPASS PANEL (eingebettet) ===== -->
 <div id="ziele-panel-embed" style="display:none;position:fixed;inset:0;z-index:999;overflow-y:auto;background:#0a0f1e;">
-  <header class="topbar" style="position:sticky;top:0;z-index:10;">
-    <button class="menu-btn" id="zielePanelMenuBtn" onclick="window.openSidebarFromSM && window.openSidebarFromSM()"><i class="ti ti-menu-2"></i></button>
-    <h1 class="page-title">Ziele</h1>
-    <button class="menu-btn" id="zielePanelCloseBtn" onclick="window.closeZielePanel && window.closeZielePanel()"><i class="ti ti-x"></i></button>
-  </header>
   <div class="panel-inner-content">
   <style id="ziele-styles">
 
@@ -6817,8 +6750,8 @@ window.closeSocialMediaPanel = function() {
     zkEmpty.style.display = 'none';
     zkList.innerHTML = zkMandantContacts.map(c => `
       <div class="zk-mandant-row">
-        <div class="zk-mandant-avatar">${zkInitials(c.name)}</div>
-        <div class="zk-mandant-name">${c.name}</div>
+        <div class="zk-mandant-avatar">${escapeHtml(zkInitials(c.name))}</div>
+        <div class="zk-mandant-name">${escapeHtml(c.name)}</div>
         <input type="number" min="0" step="1" data-cid="${c.id}" data-kind="ref"
                value="${zkIndividualReferrals[c.id] || ''}" placeholder="0" title="Empfehlungen">
         <input type="number" min="0" step="0.5" data-cid="${c.id}" data-kind="units"
@@ -7521,7 +7454,7 @@ const firebaseConfig = {
 const fbApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const db = getFirestore(fbApp);
 
-onSnapshot(query(collection(db,'contacts'), orderBy('createdAt','desc')), (snap) => {
+window.nachAnmeldung(() => onSnapshot(query(collection(db,'contacts'), orderBy('createdAt','desc')), (snap) => {
   const list = snap.docs
     .map(d => ({ id:d.id, ...d.data() }))
     .filter(c => c.contactCategory === 'mandant' || c.contactCategory === 'mandantMitarbeiter')
@@ -7530,131 +7463,13 @@ onSnapshot(query(collection(db,'contacts'), orderBy('createdAt','desc')), (snap)
   window.__zkOnContactsUpdate?.(list);
 }, (err) => {
   console.warn('Ziel-Kompass Kontakt-Sync fehlgeschlagen:', err.message);
-});
+}));
 </script>
 <!-- ===== END ZIELE MANDANTEN-SYNC ===== -->
 
 
 
-<script>
-// Override openNotesOverlay to add animation, lazy init, SM close
-(function() {
-  function _openNotes() {
-    const p = document.getElementById('notes-panel-embed');
-    if (!p) return;
-    // Close SM panel if open
-    const sm = document.getElementById('socialmedia-panel-embed');
-    if (sm && sm.style.display !== 'none') {
-      sm.classList.remove('panel-visible');
-      sm.style.display = 'none';
-      document.body.style.overflow = '';
-    }
-    // Close Ziele panel if open
-    const zp = document.getElementById('ziele-panel-embed');
-    if (zp && zp.style.display !== 'none') {
-      zp.classList.remove('panel-visible');
-      zp.style.display = 'none';
-    }
-    // Show notes panel
-    p.style.display = 'flex';
-    p.classList.remove('panel-closing');
-    p.classList.remove('panel-visible');
-    void p.offsetWidth;
-    p.classList.add('panel-visible');
-    document.body.style.overflow = 'hidden';
-    if (window.closeSidebar) window.closeSidebar();
-    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-    document.querySelector('.nav-item.nav-external')?.classList.add('active');
-    // Lazy init notes script
-    if (window._initNotesPanel) window._initNotesPanel();
-  }
-  window.openNotesOverlay = _openNotes;
 
-  window.closeNotesOverlay = function() {
-    const p = document.getElementById('notes-panel-embed');
-    if (!p) return;
-    p.classList.remove('panel-visible');
-    p.classList.add('panel-closing');
-    document.body.style.overflow = '';
-    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-    document.querySelector('.nav-item[data-page="dashboard"]')?.classList.add('active');
-    if (window.pages?.dashboard) {
-      window.pages.dashboard.render();
-      document.getElementById('pageTitle').textContent = 'Dashboard';
-    }
-    // Panel erst nach Ende der Slide-Animation verstecken
-    setTimeout(() => { p.style.display = 'none'; p.classList.remove('panel-closing'); }, 220);
-  };
-
-  // Hamburger-Menü innerhalb von Notizen / Social Media:
-  // öffnet das Hauptmenü als Overlay, OHNE das Notizen-/SM-Panel zu schließen
-  // oder zum Dashboard zu navigieren.
-  window._forceSidebar = function() {
-    window.openSidebar?.();
-  };
-
-  // ── Ziele-Panel (Ziel-Kompass) ──
-  window.openZielePanel = function() {
-    const p = document.getElementById('ziele-panel-embed');
-    if (!p) return;
-    // Andere Panels schließen, falls offen
-    const sm = document.getElementById('socialmedia-panel-embed');
-    if (sm && sm.style.display !== 'none') {
-      sm.classList.remove('panel-visible');
-      sm.style.display = 'none';
-    }
-    const notes = document.getElementById('notes-panel-embed');
-    if (notes && notes.style.display !== 'none') {
-      notes.classList.remove('panel-visible');
-      notes.style.display = 'none';
-    }
-    p.style.display = 'block';
-    p.classList.remove('panel-closing');
-    p.classList.remove('panel-visible');
-    void p.offsetWidth;
-    p.classList.add('panel-visible');
-    document.body.style.overflow = 'hidden';
-    if (window.closeSidebar) window.closeSidebar();
-    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-    document.getElementById('navZiele')?.classList.add('active');
-  };
-
-  window.closeZielePanel = function() {
-    const p = document.getElementById('ziele-panel-embed');
-    if (!p) return;
-    p.classList.remove('panel-visible');
-    p.classList.add('panel-closing');
-    document.body.style.overflow = '';
-    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-    document.querySelector('.nav-item[data-page="dashboard"]')?.classList.add('active');
-    if (window.pages?.dashboard) {
-      window.pages.dashboard.render();
-      document.getElementById('pageTitle').textContent = 'Dashboard';
-    }
-    setTimeout(() => { p.style.display = 'none'; p.classList.remove('panel-closing'); }, 220);
-  };
-
-  document.getElementById('navZiele')?.addEventListener('click', function(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    window.openZielePanel();
-  });
-
-  // Schließt das Ziele-Panel automatisch, wenn ein anderer regulärer
-  // Menüpunkt (mit data-page) angeklickt wird, während es offen ist.
-  document.querySelectorAll('.nav-item[data-page]').forEach(function(item) {
-    item.addEventListener('click', function() {
-      const zp = document.getElementById('ziele-panel-embed');
-      if (zp && zp.style.display !== 'none') {
-        zp.classList.remove('panel-visible');
-        zp.classList.add('panel-closing');
-        document.body.style.overflow = '';
-        setTimeout(() => { zp.style.display = 'none'; zp.classList.remove('panel-closing'); }, 220);
-      }
-    }, true);
-  });
-})();
-</script>
 <script>
 // ── Social Media Chats Tab ────────────────────────────────
 (function() {
@@ -7715,7 +7530,7 @@ onSnapshot(query(collection(db,'contacts'), orderBy('createdAt','desc')), (snap)
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
               <span style="font-size:11px;color:var(--text-muted);">${timeAgo(chat.savedAt)}</span>
-              ${chat.url ? `<a href="${chat.url}" target="_blank" style="font-size:11px;color:var(--accent-color);text-decoration:none;">Öffnen ↗</a>` : ''}
+              ${chat.url ? `<a href="${/^https?:/i.test(chat.url) ? chat.url.replace(/"/g,'&quot;') : '#'}" target="_blank" style="font-size:11px;color:var(--accent-color);text-decoration:none;">Öffnen ↗</a>` : ''}
               <button onclick="window.kaDeleteChat(${idx})" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:13px;padding:2px 6px;" title="Löschen">✕</button>
             </div>
           </div>
@@ -7856,9 +7671,9 @@ onSnapshot(query(collection(db,'contacts'), orderBy('createdAt','desc')), (snap)
 // ── Firestore-Sync: lädt Social- und KA-Chats aus Firestore ──
 // Funktioniert auch wenn der Tracker-Tab zwischenzeitlich geschlossen war.
 import { initializeApp, getApps }
-  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+  from 'https://www.gstatic.com/firebasejs/11.3.1/firebase-app.js';   // gleiche Version wie app.js, damit die Anmeldung gilt
 import { getFirestore, collection, getDocs, query, orderBy, limit }
-  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+  from 'https://www.gstatic.com/firebasejs/11.3.1/firebase-firestore.js';
 
 const FIREBASE_CONFIG = {
   apiKey:            "AIzaSyBxiDftvsNOfElvrt8hhLaUA0HDoSyuK-g",
@@ -7956,7 +7771,7 @@ async function syncKaChats() {
     let local = [];
     try { local = JSON.parse(localStorage.getItem('ka_kleinanzeigen_chats') || '[]'); } catch {}
 
-    const key = c => `${(c.contactName||'').toLowerCase()}||${(c.url||'').split('?')[0].replace(/\/$/,'')}`;
+    const key = window.kaChatSchluessel;
     const byKey = {};
     local.forEach(c => { byKey[key(c)] = c; });
 
@@ -7987,9 +7802,7 @@ async function syncKaChats() {
   }
 }
 
-window.addEventListener('DOMContentLoaded', async () => {
-  await Promise.all([syncSocialChats(), syncKaChats()]);
-});
+window.nachAnmeldung(() => Promise.all([syncSocialChats(), syncKaChats()]));
 
 // Manuell aufrufbar aus app.js: window.firestoreSyncChats()
 window.firestoreSyncChats = async () => {
@@ -7998,5 +7811,16 @@ window.firestoreSyncChats = async () => {
   window.kaRefreshSocialMedia?.();
 };
 </script>
+<!-- ===== EIGENER TERMIN ===== -->
+<div id="owntermin-panel-embed" style="display:none;"><iframe id="ownterminFrame" title="Eigenen Termin eintragen"></iframe></div>
+<script>
+// Höhe der Kopfzeile messen: am Handy kann sie zweizeilig sein
+(function() {
+  const kopf = document.querySelector('.main-wrap > .topbar');
+  const messen = () => document.documentElement.style.setProperty('--kopf', kopf.offsetHeight + 'px');
+  new ResizeObserver(messen).observe(kopf); messen();
+})();
+</script>
+<link rel="stylesheet" href="bereiche.css?v=7" />
 </body>
 </html>
