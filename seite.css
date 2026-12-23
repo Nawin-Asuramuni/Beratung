@@ -12,7 +12,7 @@
 .hero-punkte { list-style:none; display:flex; flex-wrap:wrap; gap:.6rem 1.75rem; margin-top:2.25rem; color:#cbd4e5; font-size:.98rem; }
 .hero-punkte li { display:flex; align-items:center; gap:.55rem; } .hero-punkte svg { width:18px; height:18px; color:var(--gold-light); flex:none; }
 .hero-figur { position:relative; display:flex; justify-content:center; align-items:flex-end; }
-.hero-figur::before { content:''; position:absolute; bottom:0; width:86%; height:80%; background:linear-gradient(#d9b866,#b98f3c); border-radius:999px 999px 0 0; }
+.hero-figur::before { content:''; position:absolute; bottom:0; width:112%; height:88%; --b:linear-gradient(#22386a,#182b55); background:var(--b) 0 100%/16% 34%,var(--b) 21% 100%/16% 48%,var(--b) 42% 100%/16% 62%,var(--b) 63% 100%/16% 78%,var(--b) 84% 100%/16% 100%; background-repeat:no-repeat; }
 .hero-figur img { position:relative; display:block; width:78%; max-width:330px; height:auto; }
 .nav-links a { text-transform:none; letter-spacing:0; font-size:.98rem; } .nav-cta { border-radius:8px; background:var(--gold-light); } .nav-logo { color:var(--gold-light); }
 .section-divider, .section-label { display:none; }
@@ -35,7 +35,7 @@ dialog.lf[open] { animation:afAuf .28s cubic-bezier(.2,.8,.3,1); } dialog.lf::ba
 .pr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.5rem; margin-top:2.75rem; }
 .pr button { position:relative; display:block; border:0; padding:0; border-radius:18px; overflow:hidden; background:#1a2f58; color:#fff; text-align:left; cursor:pointer; font-family:'DM Sans',sans-serif; }
 .pr .bild { display:block; height:270px; overflow:hidden; position:relative; } .pr img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .6s cubic-bezier(.2,.8,.3,1); } .pr button:hover img { transform:scale(1.04); }
-.pr .bild.figur { background:linear-gradient(120deg,#d9b866,#b98f3c); display:flex; justify-content:center; align-items:flex-start; } .pr .figur img { width:290px; height:auto; margin-top:26px; }
+.pr .bild.figur { background:linear-gradient(120deg,#2b4378,#1f3465); display:flex; justify-content:center; align-items:flex-start; } .pr .figur img { width:290px; height:auto; margin-top:26px; }
 .pr .play { position:absolute; right:1.4rem; bottom:-30px; width:60px; height:60px; border-radius:50%; background:var(--gold-light); color:var(--navy); display:grid; place-items:center; z-index:2; box-shadow:0 0 0 6px #1a2f58; } .pr .bild { overflow:visible; } .pr .bild img { border-radius:18px 18px 0 0; } .pr .play svg { width:22px; height:22px; margin-left:3px; } .pr button:hover .play { background:#e8ca80; }
 .pr .txt { display:block; padding:1.6rem 1.6rem 1.75rem; } .pr b { display:block; font:700 1.35rem/1.3 'Playfair Display',serif; padding-right:5rem; } .pr .txt span { display:block; margin-top:.6rem; color:#c3cde0; line-height:1.6; font-size:1rem; }
 .pr .clip { position:absolute; inset:0; overflow:hidden; display:flex; justify-content:center; }
@@ -45,7 +45,7 @@ footer { padding:4rem 2rem 2rem !important; } .fu { max-width:1200px; margin:0 a
 .fu ul { list-style:none; display:grid; gap:.65rem; } .fu a { color:#c3cde0; text-decoration:none; } .fu a:hover { color:var(--gold-light); text-decoration:underline; text-underline-offset:4px; } .fu-unten { border-top:1px solid rgba(255,255,255,.14); padding-top:1.5rem; font-size:.92rem; }
 @media (max-width:1100px) { .lst { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:900px) {
-  .hero-content { grid-template-columns:minmax(0,1fr); text-align:left; gap:1rem; padding-top:2.75rem; } .hero-text { padding-bottom:1.5rem; } .hero-figur { order:2; } .hero-figur img { width:230px; } .hero-figur::before { width:290px; }
+  .hero-content { grid-template-columns:minmax(0,1fr); text-align:left; gap:1rem; padding-top:2.75rem; } .hero-text { padding-bottom:1.5rem; } .hero-figur { order:2; } .hero-figur img { width:230px; } .hero-figur::before { width:330px; }
   .hero-subtitle { margin:1.25rem 0 0; } .hero-actions { justify-content:flex-start; margin-top:1.9rem; } .scroll-indicator { display:none; } .fu-oben { grid-template-columns:1fr 1fr; } .fu-oben > :first-child { grid-column:1/-1; }
 }
 @media (max-width:640px) {
