@@ -677,7 +677,7 @@ function renderTimeSlots(y, m, d) {
   }
   const now = new Date(); const slots = [];
   for (let t = startMin; t + dur <= endMin; t += 30) {
-    if (t >= breakStart && t < breakEnd) continue;
+    if (t < breakEnd && t + dur > breakStart) continue;
     const slotH = Math.floor(t/60), slotMin = t%60;
     const timeStr = `${pad(slotH)}:${pad(slotMin)}`;
     const isoStr  = `${y}-${pad(m+1)}-${pad(d)}T${timeStr}`;
