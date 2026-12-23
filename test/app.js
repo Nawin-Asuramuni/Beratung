@@ -181,7 +181,7 @@ async function loadContacts() {
     _contactsLoaded = true;
     linkOpenRequests();
     if (currentPage === 'dashboard') renderDashboard();
-    if (currentPage === 'contacts') renderContacts();
+    if (currentPage === 'contacts') renderContacts(..._contactFilter);
     if (currentPage === 'calendar') renderCalendar();
     if (currentPage === 'export') renderExport();
   }, err => {
@@ -218,76 +218,62 @@ const pages = {
   export:    { title: 'Export / Monday', render: renderExport },
   settings:  { title: 'Einstellungen', render: renderSettings },
   kleinanzeigen: { title: 'Kleinanzeigen', render: () => window.renderKleinanzeigen?.() },
-  socialmedia:   { title: 'Social Media', render: () => window.openSocialMediaPanel?.() },
+  // Bereiche mit eigenem Aufbau: erscheinen im Inhaltsbereich, Menü und Kopfzeile bleiben stehen
+  notes:       { title: 'Notizen',         panel: 'notes-panel-embed',       render: () => window._initNotesPanel?.() },
+  socialmedia: { title: 'Social Media',    panel: 'socialmedia-panel-embed', render: () => {} },
+  ziele:       { title: 'Ziele',           panel: 'ziele-panel-embed',       render: () => {} },
+  protokoll:   { title: 'Protokollierung', panel: 'protokoll-panel-embed',   nav: 'notes', render: () => window._startProtokoll?.() },
+  owntermin:   { title: 'Eigener Termin',  panel: 'owntermin-panel-embed',   render: () => {
+    const f = document.getElementById('ownterminFrame');
+    f.src = 'eigener-termin.html?eingebettet=1'; // frisch laden, damit belegte Zeiten stimmen
+  } },
 };
 window.pages = pages; // Expose for kleinanzeigen.js (ES-Module scope fix)
 
-function navigate(page) {
-  // Falls Notizen- oder Social-Media-Overlay offen ist: erst schließen
-  const notesPanel = document.getElementById('notes-panel-embed');
-  if (notesPanel && notesPanel.style.display !== 'none') {
-    notesPanel.classList.remove('panel-visible');
-    notesPanel.classList.add('panel-closing');
-    document.body.style.overflow = '';
-    setTimeout(() => {
-      notesPanel.style.display = 'none';
-      notesPanel.classList.remove('panel-closing');
-    }, 220);
-  }
-  const smPanel = document.getElementById('socialmedia-panel-embed');
-  if (smPanel && smPanel.style.display !== 'none' && page !== 'socialmedia') {
-    smPanel.classList.remove('panel-visible');
-    smPanel.classList.add('panel-closing');
-    document.body.style.overflow = '';
-    setTimeout(() => {
-      smPanel.style.display = 'none';
-      smPanel.classList.remove('panel-closing');
-    }, 220);
-  }
+const PANELS = Object.values(pages).map(p => p.panel).filter(Boolean);
+PANELS.forEach(id => { const p = document.getElementById(id); if (p) document.body.appendChild(p); });
 
+// Genau ein Bereich ist sichtbar
+function showPanel(id) {
+  PANELS.forEach(pid => {
+    const p = document.getElementById(pid);
+    if (p) p.style.display = pid === id ? (pid === 'socialmedia-panel-embed' || pid === 'ziele-panel-embed' ? 'block' : 'flex') : 'none';
+  });
+  document.getElementById('content').style.visibility = id ? 'hidden' : '';
+  document.body.style.overflow = id ? 'hidden' : '';
+}
+function markPage(page, title) {
   currentPage = page;
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === page));
-  document.getElementById('pageTitle').textContent = pages[page].title;
-  closeSidebar();
-  pages[page].render();
+  const nav = pages[page]?.nav || page;
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === nav));
+  document.getElementById('pageTitle').textContent = title;
 }
 
-// ── Notizen-Overlay – nutzt eingebettetes Panel (notes.html ist direkt in tracker.html) ──
-// Hinweis: Die eigentliche, vollständige Implementierung (inkl. Lazy-Init der
-// Notizen-Daten und Slide-Animation) wird am Ende von tracker.html als
-// window.openNotesOverlay registriert. Diese lokale Funktion dient nur als
-// Fallback, falls dieses Skript aus irgendeinem Grund fehlen sollte.
-function openNotesOverlay() {
-  const panel = document.getElementById('notes-panel-embed');
-  if (!panel) return;
-  panel.style.display = 'flex';
-  panel.classList.add('panel-visible');
-  document.body.style.overflow = 'hidden';
+function navigate(page, fromHistory = false) {
+  const p = pages[page];
+  if (!p) return;
+  const same = currentPage === page;
+  markPage(page, p.title);
   closeSidebar();
-  if (window._initNotesPanel) window._initNotesPanel();
-
-  // Zurück-Button verkabeln
-  const backBtn = document.getElementById('notes-panel-back');
-  if (backBtn) {
-    backBtn.onclick = function() {
-      panel.classList.remove('panel-visible');
-      panel.style.display = 'none';
-      document.body.style.overflow = '';
-      openSidebar();
-    };
-  }
+  showPanel(p.panel || null);
+  if (!(same && p.panel)) p.render();
+  if (!p.panel) window.scrollTo(0, 0);
+  // Zurück-Taste des Browsers und Neuladen führen in den richtigen Bereich
+  if (!fromHistory && location.hash !== '#' + page) history.pushState({ page }, '', '#' + page);
 }
+window.addEventListener('popstate', () => {
+  if (auth.currentUser?.email !== ALLOWED_EMAIL) return;
+  const page = location.hash.slice(1);
+  navigate(pages[page] ? page : 'dashboard', true);
+});
+window.openNotesOverlay  = () => navigate('notes');
+window.closeNotesOverlay = () => navigate('dashboard');
 
 document.querySelectorAll('.nav-item').forEach(n => {
   n.addEventListener('click', e => {
     e.preventDefault();
     // Auth-Check für alle Links
     if (!auth.currentUser || auth.currentUser.email !== ALLOWED_EMAIL) return;
-    // Notizen-Link → Overlay statt externer Seite
-    if (n.classList.contains('nav-external')) {
-      (window.openNotesOverlay || openNotesOverlay)();
-      return;
-    }
     navigate(n.dataset.page);
   });
 });
@@ -676,7 +662,10 @@ function renderCalendarMini() {
 // ============================================================
 // CONTACTS PAGE
 // ============================================================
+let _contactFilter = [];
 function renderContacts(filter = '', statusFilter = '', catFilter = '', futureEmpFilter = false) {
+  _contactFilter = [filter, statusFilter, catFilter, futureEmpFilter];
+  const suche = document.activeElement?.id === 'searchInput' ? document.activeElement.selectionStart : null;
   const s = JSON.parse(localStorage.getItem('crmSettings') || '{}');
   const labels = {
     mandant:            s.catLabelMandant            || 'Mandant',
@@ -811,6 +800,10 @@ function renderContacts(filter = '', statusFilter = '', catFilter = '', futureEm
         </div>`}
   `;
 
+  if (suche !== null) {
+    const feld = document.getElementById('searchInput');
+    feld.focus(); feld.setSelectionRange(suche, suche);
+  }
   document.getElementById('searchInput').addEventListener('input', e => renderContacts(e.target.value, document.getElementById('statusFilter').value, catFilter, futureEmpFilter));
   document.getElementById('statusFilter').addEventListener('change', e => renderContacts(document.getElementById('searchInput').value, e.target.value, catFilter, futureEmpFilter));
 }
@@ -821,14 +814,17 @@ window.renderContacts = renderContacts;
 // CONTACT DETAIL
 // ============================================================
 window.showContact = function(id) {
-  currentContactId = id;
   const c = contacts.find(x => x.id === id);
   if (!c) return;
+  currentContactId = id;
+  showPanel(null);
+  markPage('contact', 'Kontakt');
+  document.querySelector('.nav-item[data-page="contacts"]')?.classList.add('active');
 
   const history = (c.history || []).sort((a,b) => new Date(b.datetime) - new Date(a.datetime));
 
   document.getElementById('content').innerHTML = `
-    <button class="back-btn" onclick="navigate('contacts')"><i class="ti ti-arrow-left"></i> Zurück</button>
+    <button class="back-btn" onclick="navigate('contacts')" aria-label="Zurück zu den Kontakten"><i class="ti ti-arrow-left"></i> Zurück</button>
 
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
       <div>
@@ -3764,7 +3760,7 @@ Ich freue mich auf unser Gespräch!
     </div>
 
     <!-- ── MOBILITÄT & FAHRZEIT-PRÜFUNG ── -->
-    <div class="settings-section" style="border-left:3px solid #10b981;">
+    <div class="settings-section">
       <h3>🚗 Mobilität & Fahrzeitprüfung</h3>
       <p style="font-size:13px;color:var(--text2);margin-bottom:16px;">
         Das System prüft automatisch, ob du einen neuen Termin nach dem vorherigen
@@ -3906,25 +3902,25 @@ Ich freue mich auf unser Gespräch!
             border-radius:12px;padding:14px 16px;">
 
             <!-- Row header: toggle + day name + break toggle -->
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:${enabled?'12':'0'}px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;" class="day-head">
               <label class="day-toggle-label${enabled?' active':''}" id="dtl_${dl.v}">
                 <input type="checkbox" class="avail-day-toggle" data-day="${dl.v}" ${enabled?'checked':''}
                   onchange="window._dayToggle(${dl.v},this.checked)" />
                 <span class="day-toggle-dot">${dl.l.slice(0,2)}</span>
                 <span style="font-size:14px;font-weight:600;">${dl.l}</span>
               </label>
-              ${enabled ? `
-              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--text3);">
+              ${true ? `
+              <label class="day-break-toggle">
                 <input type="checkbox" id="brk_toggle_${dl.v}" ${hasBrk?'checked':''}
                   onchange="window._brkToggle(${dl.v},this.checked)"
-                  style="width:14px;height:14px;accent-color:var(--accent);" />
+                  />
                 Pause
               </label>` : ''}
             </div>
 
             <!-- Time pickers (only if enabled) -->
-            ${enabled ? `
-            <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;">
+            ${true ? `
+            <div class="day-times" style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;">
               <!-- Arbeitszeit -->
               <div>
                 <div class="time-block-label">Von</div>
@@ -3955,22 +3951,6 @@ Ich freue mich auf unser Gespräch!
         }).join('')}
       </div>
 
-      <script>
-        window._dayToggle = function(day, enabled) {
-          const row = document.querySelector('[data-day-row="'+day+'"]');
-          const lbl = document.getElementById('dtl_'+day);
-          if (!row || !lbl) return;
-          row.classList.toggle('disabled', !enabled);
-          lbl.classList.toggle('active', enabled);
-          row.style.borderColor = enabled ? 'rgba(214,181,102,0.2)' : 'var(--border)';
-          // Re-render the row content by toggling the time blocks visibility
-          // Instead of re-render, just navigate to settings page again is handled by save
-        };
-        window._brkToggle = function(day, show) {
-          const blk = document.getElementById('brk_block_'+day);
-          if (blk) blk.style.display = show ? 'flex' : 'none';
-        };
-      </script>
 
       <div class="form-grid" style="margin-top:14px;">
         <div class="field full"><label>Gesperrte Einzeltage (kommagetrennt, z.B. 2025-12-24,2025-12-25)</label>
@@ -4168,8 +4148,8 @@ Ich freue mich auf unser Gespräch!
         <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px 16px;">
           <div style="font-weight:600;font-size:14px;margin-bottom:6px;">📄 Impressum & Datenschutz</div>
           <p style="font-size:12px;color:var(--text2);line-height:1.6;">
-            Die Seiten <strong>impressum.html</strong> und <strong>datenschutz.html</strong> liegen direkt im GitHub-Repository
-            und werden automatisch verlinkt. Einfach die Dateien dort hochladen oder bearbeiten – kein Upload hier nötig.
+            Die Seiten <strong>impressum.html</strong> und <strong>datenschutz.html</strong> gehören zu den Dateien der Website
+            und sind automatisch verlinkt. Änderungen machst du direkt in den Dateien.
           </p>
         </div>
 
@@ -4177,8 +4157,8 @@ Ich freue mich auf unser Gespräch!
         <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px 16px;">
           <div style="font-weight:600;font-size:14px;margin-bottom:6px;">🎞️ Präsentationen</div>
           <p style="font-size:12px;color:var(--text2);line-height:1.6;">
-            Präsentationen als <strong>.html-Dateien</strong> direkt ins GitHub-Repository hochladen.
-            Sie erscheinen automatisch im Präsentations-Bereich der Website.
+            Präsentationen als <strong>.html-Dateien</strong> liegen bei den Dateien der Website
+            und erscheinen im Präsentations-Bereich.
           </p>
         </div>
 
@@ -4188,7 +4168,7 @@ Ich freue mich auf unser Gespräch!
 
     <!-- ── ÖFFENTLICHE WOCHENÜBERSICHT ── -->
     <div class="settings-section">
-      <h3>Öffentliche Wochenübersicht</h3>
+      <h3>Wochenübersicht für andere</h3>
       <p style="font-size:12px;color:var(--text3);margin-bottom:16px;">
         Die Seite <code style="background:var(--bg2);padding:1px 5px;border-radius:3px;">wochenplan-public.html</code>
         zeigt, wo du gerade bist und ob du im Termin steckst: Uhrzeit, Terminart und Ort, keine Namen.
@@ -4541,15 +4521,45 @@ Ich freue mich auf unser Gespräch!
  * Settings-Sections per Patch nachträglich eingefügt wurden), ohne
  * Klick-Handler doppelt zu binden.
  */
+window._dayToggle = function(day, enabled) {
+  document.querySelector(`[data-day-row="${day}"]`)?.classList.toggle('disabled', !enabled);
+  document.getElementById('dtl_' + day)?.classList.toggle('active', enabled);
+};
+window._brkToggle = function(day, show) {
+  const blk = document.getElementById('brk_block_' + day);
+  if (blk) blk.style.display = show ? 'flex' : 'none';
+};
+
+// Einheitliche Symbole statt Emojis, Beschreibung direkt unter der Überschrift
+function styleSettings() {
+  const ICONS = [['e mail','ti-mail'],['terminarten','ti-calendar-event'],['mobilität','ti-car'],['verfügbarkeit','ti-clock-hour-9'],['technische','ti-plug-connected'],['webseiten','ti-world'],['wochenübersicht','ti-calendar-share'],['kategorie','ti-tags'],['vorlage','ti-message-2']];
+  const strip = el => { for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { n.textContent = n.textContent.replace(/^[\s\p{Extended_Pictographic}\uFE0F\u200D]+/u, ''); break; } };
+  document.querySelectorAll('.settings-section').forEach(sec => {
+    const h3 = sec.querySelector(':scope > h3');
+    if (!h3 || h3.querySelector('.set-icon')) return;
+    strip(h3);
+    const key = h3.textContent.toLowerCase().replace(/[^\p{L}]+/gu, ' ');
+    const icon = document.createElement('i');
+    icon.className = 'set-icon ti ' + (ICONS.find(([k]) => key.includes(k))?.[1] || 'ti-adjustments');
+    h3.prepend(icon);
+    h3.tabIndex = 0; h3.setAttribute('role', 'button');
+    h3.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); h3.click(); } });
+  });
+  document.querySelectorAll('.settings-section h4').forEach(strip);
+  document.getElementById('saveSettings')?.parentElement.classList.add('settings-save');
+}
+
 function initSettingsCollapse() {
+  styleSettings();
   const SETTINGS_COLLAPSE_KEY = 'settingsCollapsed_v1';
+  const norm = x => String(x).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   let collapsedSettings;
-  try { collapsedSettings = new Set(JSON.parse(localStorage.getItem(SETTINGS_COLLAPSE_KEY) || '[]')); }
+  try { collapsedSettings = new Set(JSON.parse(localStorage.getItem(SETTINGS_COLLAPSE_KEY) || '[]').map(norm)); }
   catch(e) { collapsedSettings = new Set(); }
   document.querySelectorAll('.settings-section').forEach(section => {
     const h3 = section.querySelector(':scope > h3');
     if (!h3) return;
-    const key = h3.textContent.trim();
+    const key = norm(h3.textContent);
     if (collapsedSettings.has(key)) section.classList.add('collapsed');
     if (h3._collapseBound) return;
     h3._collapseBound = true;
@@ -6059,7 +6069,7 @@ onAuthStateChanged(auth, (user) => {
     loadContacts();
     loadCallSlots();
     loadGoogleCalendarEvents();
-    renderDashboard();
+    navigate(pages[location.hash.slice(1)] ? location.hash.slice(1) : 'dashboard', true);
 
     // Gmail-Token proaktiv alle 45 Min erneuern (läuft nach 60 Min ab).
     // Passiert still im Hintergrund solange der User eingeloggt ist –
