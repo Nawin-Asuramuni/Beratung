@@ -6712,7 +6712,7 @@ window.categoryBadge = categoryBadge;
 const kaDb = getFirestore(app);
 
 // ── Social Media Channels ─────────────────────────────────────
-const KA_SOCIAL_CHANNELS = ['Instagram','TikTok','LinkedIn','Xing','Facebook','Bumble for Friends'];
+const KA_SOCIAL_CHANNELS = ['Instagram','TikTok','LinkedIn','Xing','Facebook','WhatsApp','X / Twitter','Snapchat','Tellonym','Bumble for Friends'];
 
 const KA_CHANNEL_COLORS = {
   Instagram:            { c:'#e1306c', bg:'rgba(225,48,108,0.1)'  },
@@ -6720,6 +6720,10 @@ const KA_CHANNEL_COLORS = {
   LinkedIn:             { c:'#0a66c2', bg:'rgba(10,102,194,0.1)'  },
   Xing:                 { c:'#026466', bg:'rgba(2,100,102,0.1)'   },
   Facebook:             { c:'#1877f2', bg:'rgba(24,119,242,0.1)'  },
+  WhatsApp:             { c:'#1a9e50', bg:'rgba(26,158,80,0.1)'   },
+  'X / Twitter':        { c:'#5b7083', bg:'rgba(91,112,131,0.1)'  },
+  Snapchat:             { c:'#a88f00', bg:'rgba(168,143,0,0.1)'   },
+  Tellonym:             { c:'#d9483f', bg:'rgba(217,72,63,0.1)'   },
   'Bumble for Friends': { c:'#f5a623', bg:'rgba(245,166,35,0.1)'  },
 };
 
@@ -7377,6 +7381,10 @@ function kaRenderSocialMedia() {
     LinkedIn:             'ti-brand-linkedin',
     Xing:                 'ti-brand-xing',
     Facebook:             'ti-brand-facebook',
+    WhatsApp:             'ti-brand-whatsapp',
+    'X / Twitter':        'ti-brand-x',
+    Snapchat:             'ti-brand-snapchat',
+    Tellonym:             'ti-message-2',
     'Bumble for Friends': 'ti-heart',
   };
 
@@ -7384,7 +7392,7 @@ function kaRenderSocialMedia() {
     const col      = KA_CHANNEL_COLORS[k] || { c:'var(--accent, var(--accent-color))', bg:'rgba(214,181,102,0.1)' };
     const icon     = kanalIcon[k] || 'ti-brand-instagram';
     const checked  = kaSocialActiveChannels.has(k);
-    const msgs     = kaSocialMessages.filter(m => (m.kanal || '').toLowerCase() === k.toLowerCase());
+    const msgs     = kaSocialMessages.filter(m => { const x = (m.kanal || '').toLowerCase(); return (x === 'twitter' ? 'x / twitter' : x === 'bumble' ? 'bumble for friends' : x) === k.toLowerCase(); });
     const neuCount = msgs.filter(m => m.status === 'neu').length;
 
     const msgCards = !checked ? '' : msgs.length === 0
