@@ -136,7 +136,7 @@ Bei Fragen stehe ich dir gerne zur Verfügung.
       nachname: esc(slot.nachname),
       datum,
       uhrzeit,
-      signatur: settings.emailSig || '',
+      signatur: settings.emailSig || 'Viele Grüße\nNawin Asuramuni\nTelefon: +49 1520 2333694',
     }
   );
 
