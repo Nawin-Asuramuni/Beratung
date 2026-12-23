@@ -4,7 +4,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.3.1/firebase-app.js";
 import {
   getFirestore, collection, addDoc, getDocs, doc,
-  updateDoc, deleteDoc, onSnapshot, orderBy, query, where, serverTimestamp, setDoc, getDoc
+  updateDoc, deleteDoc, onSnapshot, orderBy, query, where, serverTimestamp, setDoc, getDoc, writeBatch
 } from "https://www.gstatic.com/firebasejs/11.3.1/firebase-firestore.js";
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
@@ -190,6 +190,50 @@ async function loadContacts() {
   });
 }
 
+// ── Was andere sehen dürfen ───────────────────────────────────
+// Termine mit Namen liest nur der Tracker. Für Buchungsseiten gibt es „belegt“ (Uhrzeit, Dauer),
+// für den Wochenplan ein Dokument, dessen Name sich nur aus dem Passwort berechnen lässt.
+let _abgleichTimer = null, _abgleichTermine = [];
+function oeffentlichAbgleichen(all) {
+  if (all) _abgleichTermine = all;
+  clearTimeout(_abgleichTimer);
+  _abgleichTimer = setTimeout(async () => {
+    if (auth.currentUser?.email !== ALLOWED_EMAIL) return;
+    try {
+      const p = n => String(n).padStart(2, '0'), g = new Date(Date.now() - 2 * 864e5);
+      const ab = `${g.getFullYear()}-${p(g.getMonth() + 1)}-${p(g.getDate())}T00:00`;
+      const [alt, plaene, pw] = await Promise.all([getDocs(collection(db, 'belegt')), getDocs(collection(db, 'wochenplan')), getDoc(doc(db, 'settings', 'wochenplan'))]);
+      const kommend = _abgleichTermine.filter(s => typeof s.datetime === 'string' && s.datetime >= ab);
+      const soll = new Map(kommend.map(s => [s.id, { datetime: s.datetime.slice(0, 16), duration: Math.round(Number(s.apptDuration)) || 30 }]));
+      const tun = [];
+      alt.docs.forEach(d => {
+        const neu = soll.get(d.id), ist = d.data();
+        if (!neu) tun.push(b => b.delete(doc(db, 'belegt', d.id)));
+        else if (neu.datetime === ist.datetime && neu.duration === ist.duration) soll.delete(d.id);
+      });
+      soll.forEach((v, id) => tun.push(b => b.set(doc(db, 'belegt', id), v)));
+      const passwort = pw.data()?.passwort || '', name = passwort ? await wochenplanName(passwort) : '';
+      plaene.docs.forEach(d => { if (d.id !== name) tun.push(b => b.delete(doc(db, 'wochenplan', d.id))); });
+      if (name) {
+        const plan = {
+          termine: kommend.map(s => ({ datetime: s.datetime.slice(0, 16), dauer: Number(s.apptDuration) || 30, art: s.privateBooking ? 'privat' : s.isStaff ? 'mitarbeiter' : '', ort: s.ort || s.location || '', offen: s.type === 'anfrage' || s.status === 'anfrage' })),
+          kalender: kommend.flatMap(s => Object.values(s.gcalEventIds || {})),
+        };
+        if (JSON.stringify(plaene.docs.find(d => d.id === name)?.data()?.stand) !== JSON.stringify(JSON.stringify(plan))) tun.push(b => b.set(doc(db, 'wochenplan', name), { ...plan, stand: JSON.stringify(plan) }));
+      }
+      for (let i = 0; i < tun.length; i += 400) { const b = writeBatch(db); tun.slice(i, i + 400).forEach(f => f(b)); await b.commit(); }
+    } catch (e) { console.warn('Abgleich der belegten Zeiten fehlgeschlagen:', e.message); }
+  }, 400);
+}
+async function wochenplanName(passwort) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('wochenplan:' + passwort));
+  return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function wochenplanPasswortSpeichern(passwort) {
+  await setDoc(doc(db, 'settings', 'wochenplan'), { passwort });
+  oeffentlichAbgleichen();
+}
+
 async function loadCallSlots() {
   const q = query(collection(db, 'callSlots'), orderBy('datetime', 'asc'));
   onSnapshot(q, snap => {
@@ -198,6 +242,7 @@ async function loadCallSlots() {
     privateSlots = all.filter(s => s.privateBooking === true);
     callSlots    = all.filter(s => !s.privateBooking);
     linkOpenRequests();
+    oeffentlichAbgleichen(all);
     // ─────────────────────────────────────────────────────────────
     if (currentPage === 'dashboard') renderDashboard();
     if (currentPage === 'calendar') renderCalendar();
@@ -4134,7 +4179,7 @@ Ich freue mich auf unser Gespräch!
       <p style="font-size:12px;color:var(--text3);margin-bottom:16px;">
         Die Seite <code style="background:var(--bg2);padding:1px 5px;border-radius:3px;">wochenplan-public.html</code>
         zeigt, wo du gerade bist und ob du im Termin steckst: Uhrzeit, Terminart und Ort, keine Namen.
-        Lege hier das Passwort fest. Geprüft wird es auf deinem Server.
+        Lege hier das Passwort fest.
       </p>
       <div style="display:flex;flex-direction:column;gap:12px;">
 
@@ -4223,9 +4268,8 @@ Ich freue mich auf unser Gespräch!
         s2.publicWeekPassword = pw;
         localStorage.setItem('crmSettings', JSON.stringify(s2));
         // Dann direkt nach Firestore schreiben
-        const { setDoc, doc: fsDoc, getFirestore } = await import('https://www.gstatic.com/firebasejs/11.3.1/firebase-firestore.js');
-        await setDoc(fsDoc(db, 'publicSettings', 'main'), { publicWeekPassword: pw }, { merge: true });
-        status.innerHTML = '<span style="color:var(--green);"><i class="ti ti-check-circle"></i> Passwort gespeichert & in Firestore hinterlegt.</span>';
+        await wochenplanPasswortSpeichern(pw);
+        status.innerHTML = '<span style="color:var(--green);"><i class="ti ti-check-circle"></i> Passwort gespeichert.</span>';
         setTimeout(() => { status.innerHTML = ''; }, 4000);
       } catch(e) {
         status.innerHTML = '<span style="color:var(--red);"><i class="ti ti-x-circle"></i> Fehler: ' + e.message + '</span>';
@@ -4558,9 +4602,9 @@ async function syncPublicSettings() {
       gcalId:   s.gcalId   || '',
       gcalKey2: s.gcalKey2 || '',
       gcalId2:             s.gcalId2             || '',
-      publicWeekPassword:  s.publicWeekPassword  || '',   // ← für wochenplan-public.html
       gmapsKey:            s.gmapsKey            || '',   // ← für Adressfeld in Booking-Pages
     });
+    if (s.publicWeekPassword) await wochenplanPasswortSpeichern(s.publicWeekPassword);
   } catch(e) {
     console.warn('publicSettings sync fehlgeschlagen:', e.message);
   }

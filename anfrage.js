@@ -1,5 +1,5 @@
 // Anfrageformular: als Fenster in drei Schritten und als Abschnitt „Kontakt“ auf der Seite.
-import { api, buchen, belegteZeiten } from './api.js';
+import { api, buchen, belegteZeiten } from './api.js?v=2';
 
 const TELEFON = '+49 1520 2333694';
 const THEMEN = [['Strategischer Vermögensaufbau', 'Vermögen aufbauen'], ['Kostenoptimierung', 'Kosten senken'], ['Staatliche Förderungen', 'Förderungen nutzen'], ['Immobilien', 'Immobilie'], ['Altersvorsorge', 'Altersvorsorge'], ['Steuerkonzept', 'Steuerkonzept'], ['Unternehmensberatung Firma', 'Mein Unternehmen'], ['Sonstiges', 'Etwas anderes']];

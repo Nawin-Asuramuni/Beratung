@@ -72,7 +72,7 @@
 </main>
 
 <script type="module">
-import { api } from './api.js';
+import { api } from './api.js?v=2';
 const $ = id => document.getElementById(id);
 const ARTEN = { mandant: 'Mandantentermin', privat: 'Privater Termin', mitarbeiter: 'Mitarbeitertermin', mandantMitarbeiter: 'Mandant eines Mitarbeiters' };
 let termine = [], versatz = 0, stand = null;
