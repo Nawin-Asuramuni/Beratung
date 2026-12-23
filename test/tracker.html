@@ -756,7 +756,7 @@
   };
 })();
 </script>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 
 <!-- Auth-Loading: festes Overlay außerhalb von #content, damit JS-Fehler es nicht verstecken -->
 <div id="auth-loading" style="
@@ -4144,7 +4144,7 @@ onSnapshot(
     });
   }
 
-  const PK_DIARIZE_MODELS = ['gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash'];
+  const PK_DIARIZE_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 
   async function pkCallGeminiDiarize(base64Audio, mimeType){
     const apiKey = localStorage.getItem('gemini_api_key');
@@ -4789,7 +4789,7 @@ window.pkUploadRecording = async function(blob, when) {
 
 <script>
 // ==================== KONFIGURATION ====================
-const GEMINI_MODEL = 'gemini-2.0-flash-lite';
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const NICHE_CONTEXT = `Du bist ein Social-Media-Experte für einen unabhängigen Finanzberater und Recruiter (TELIS FINANZ).
 Die Zielgruppe besteht aus Menschen, die Beratung zu Versicherungen, Altersvorsorge, Immobilien, Investment und Steuern suchen
 sowie Personen, die als selbstständige Finanzberater einsteigen möchten.
@@ -4851,10 +4851,8 @@ function updateApiStatus() {
 
 // ==================== GEMINI API ====================
 const FALLBACK_MODELS = [
-    'gemini-2.0-flash-lite',
-    'gemini-2.0-flash',
-    'gemini-1.5-flash-8b',
-    'gemini-1.5-flash'
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash'
 ];
 
 async function callGemini(parts, systemInstruction = '') {
@@ -5416,7 +5414,7 @@ window.onload = () => {
 (function() {
 
 // ==================== KONFIGURATION ====================
-const GEMINI_MODEL = 'gemini-2.0-flash-lite';
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const NICHE_CONTEXT = `Du bist ein Social-Media-Experte für einen unabhängigen Finanzberater und Recruiter (TELIS FINANZ).
 Die Zielgruppe besteht aus Menschen, die Beratung zu Versicherungen, Altersvorsorge, Immobilien, Investment und Steuern suchen
 sowie Personen, die als selbstständige Finanzberater einsteigen möchten.
@@ -5471,10 +5469,8 @@ function updateApiStatus() {
 
 // ==================== GEMINI API ====================
 const FALLBACK_MODELS = [
-    'gemini-2.0-flash-lite',
-    'gemini-2.0-flash',
-    'gemini-1.5-flash-8b',
-    'gemini-1.5-flash'
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash'
 ];
 
 async function callGemini(parts, systemInstruction = '') {

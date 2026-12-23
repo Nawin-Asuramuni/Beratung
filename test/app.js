@@ -1401,8 +1401,8 @@ window.openContactModal = function(id = null) {
     const show = !!type;
     document.getElementById('f_wv_email_options').style.display = show ? 'block' : 'none';
     if (show && !c) {
-      document.getElementById('f_wv_confirm').checked = cfg.autoConfirm || false;
-      document.getElementById('f_wv_reminder').checked = cfg.autoReminder || false;
+      document.getElementById('f_wv_confirm').checked = cfg.autoConfirm !== false;
+      document.getElementById('f_wv_reminder').checked = cfg.autoReminder !== false;
     }
   };
   typeSel.addEventListener('change', toggleEmailOptions);
@@ -2999,8 +2999,8 @@ window.openCallSlotModal = function(preContactId = null) {
   pillWrap.querySelector('.cs-appt-pill')?.click();
 
   // Pre-check email options
-  document.getElementById('cs_confirm').checked = cfg.autoConfirm || false;
-  document.getElementById('cs_reminder').checked = cfg.autoReminder || false;
+  document.getElementById('cs_confirm').checked = cfg.autoConfirm !== false;
+  document.getElementById('cs_reminder').checked = cfg.autoReminder !== false;
   document.getElementById('cs_note').value = '';
 
   _csGoStep(1);
@@ -3188,7 +3188,7 @@ function showEmailDialog(contact, slotData) {
         <label style="display:flex;align-items:flex-start;gap:12px;cursor:${hasEmail?'pointer':'not-allowed'};
           background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 14px;
           opacity:${hasEmail?'1':'0.5'};">
-          <input type="checkbox" id="ed_confirm" ${s.autoConfirm && hasEmail ? 'checked' : ''} ${!hasEmail ? 'disabled' : ''}
+          <input type="checkbox" id="ed_confirm" ${s.autoConfirm !== false && hasEmail ? 'checked' : ''} ${!hasEmail ? 'disabled' : ''}
             style="margin-top:2px;width:16px;height:16px;cursor:${hasEmail?'pointer':'not-allowed'};" />
           <div>
             <div style="font-weight:600;font-size:13px;">📬 Terminbestätigung</div>
@@ -3200,7 +3200,7 @@ function showEmailDialog(contact, slotData) {
         <label style="display:flex;align-items:flex-start;gap:12px;cursor:${hasEmail?'pointer':'not-allowed'};
           background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 14px;
           opacity:${hasEmail?'1':'0.5'};">
-          <input type="checkbox" id="ed_reminder" ${s.autoReminder && hasEmail ? 'checked' : ''} ${!hasEmail ? 'disabled' : ''}
+          <input type="checkbox" id="ed_reminder" ${s.autoReminder !== false && hasEmail ? 'checked' : ''} ${!hasEmail ? 'disabled' : ''}
             style="margin-top:2px;width:16px;height:16px;cursor:${hasEmail?'pointer':'not-allowed'};" />
           <div>
             <div style="font-weight:600;font-size:13px;">🔔 Terminerinnerung</div>
@@ -3676,11 +3676,11 @@ Ich freue mich auf unser Gespräch!
       <div class="settings-subsection">
         <h4>⚡ Automatik-Optionen</h4>
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:8px;">
-          <input type="checkbox" id="s_autoConfirm" ${s.autoConfirm?'checked':''} />
+          <input type="checkbox" id="s_autoConfirm" ${s.autoConfirm!==false?'checked':''} />
           <span style="font-size:13px;">Bestätigung standardmäßig aktiviert (beim Einplanen eines Termins)</span>
         </label>
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-          <input type="checkbox" id="s_autoReminder" ${s.autoReminder?'checked':''} />
+          <input type="checkbox" id="s_autoReminder" ${s.autoReminder!==false?'checked':''} />
           <span style="font-size:13px;">Erinnerung standardmäßig aktiviert (am Tag des Termins)</span>
         </label>
       </div>
