@@ -15,10 +15,10 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Abhängigkeiten installieren
-        run: npm install firebase-admin nodemailer
+        run: npm install firebase-admin@14.7.0 nodemailer@11.1.0
 
       - name: Termin-Mails prüfen und versenden
         env:
